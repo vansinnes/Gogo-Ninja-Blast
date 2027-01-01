@@ -1236,7 +1236,7 @@ struct Run
         }
         else if (y > 404)
             fail();
-        follow(lift, liftSpeed, high(0, 86 - y) * .84f, 15);
+        follow(lift, liftSpeed, high(0, 86 - y) * .84f, 28);
         if (stage != EclipseShrine)
         {
             float goal = bound(x - 202, 0, end - 640);

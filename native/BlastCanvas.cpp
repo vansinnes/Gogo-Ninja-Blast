@@ -62,12 +62,13 @@ public:
     void set_layered(bool on) { game.layered = on; }
 
     // Stage (-1 while no stage is on screen), camera, stage clock, the first scenery, actor and HUD
-    // commands, and how far the scene is moved down.
+    // commands, how far the scene is moved down, and whether the game is running.
     PackedFloat32Array scene_info() const
     {
         const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
-                              float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt};
-        return pack(info, 7);
+                              float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
+                              float(game.mode == blast::Running && !game.devOpen)};
+        return pack(info, 8);
     }
 
     // Four values for each ledge: x, y, width and type.

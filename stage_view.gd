@@ -80,7 +80,10 @@ var stage := -1
 var camera := 0.0
 var drop := 0.0
 var clock := 0.0
+var chosen := false
 var slow := 0.0
+var settle := 0.0
+var longest_frame := 0.0
 var toast := 0.0
 var layers: Array[Layer] = []
 var views: Array[SubViewport] = []
@@ -106,7 +109,9 @@ var bokeh: GPUParticles2D
 
 func _ready() -> void:
 	var settings := ConfigFile.new()
-	if settings.load(SETTINGS) == OK:
+	# Only a choice made with G is saved, so the file is there once the player has chosen.
+	chosen = settings.load(SETTINGS) == OK
+	if chosen:
 		quality = clampi(int(settings.get_value("graphics", "quality", FULL)), CLASSIC, FULL)
 	halo = radial([0.0, 0.18, 0.45, 0.75, 1.0], [1.0, 0.62, 0.24, 0.06, 0.0])
 	panel = StyleBoxFlat.new()
@@ -281,19 +286,33 @@ func add_particles(amount: int, size: float, life: float) -> GPUParticles2D:
 
 func next_quality() -> void:
 	set_quality(CLASSIC if quality == FULL else quality + 1)
-
-func set_quality(level: int) -> void:
-	quality = level
-	toast = 2.0
-	slow = 0.0
+	chosen = true
 	var settings := ConfigFile.new()
 	settings.set_value("graphics", "quality", quality)
 	settings.save(SETTINGS)
 
-# Steps down when the computer cannot hold 40 frames a second for a few seconds.
+func set_quality(level: int) -> void:
+	quality = level
+	toast = 2.0
+	watch_again()
+
+# The first seconds of a stage or setting are not judged, because its shaders are still being prepared.
+# A monitor that shows fewer than 50 pictures a second lowers the bar.
+func watch_again() -> void:
+	slow = 0.0
+	settle = 3.0
+	var rate := DisplayServer.screen_get_refresh_rate()
+	longest_frame = 1.0 / (minf(40.0, rate * 0.8) if rate > 0.0 else 40.0)
+
+# Steps down when the computer cannot hold 40 frames a second for a few seconds of play. That lasts until
+# the game closes, and never changes what the player chose. A long hitch counts as a short one.
 func watch_speed(delta: float) -> void:
-	slow = maxf(0.0, slow + (delta if delta > 1.0 / 40.0 else -delta * 2.0))
-	if slow > 4.0 and delta < 0.5:
+	delta = minf(delta, 0.1)
+	settle -= delta
+	if chosen or settle > 0.0:
+		return
+	slow = maxf(0.0, slow + (delta if delta > longest_frame else -delta * 2.0))
+	if slow > 4.0:
 		set_quality(quality - 1)
 
 func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
@@ -302,12 +321,15 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 	visible = info[0] >= 0.0 and quality > CLASSIC and info[3] == 1.0
 	for view in views:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+	# Light draws a stage at its own 640 by 360 and then enlarges it, which is far less work.
+	var sizing := Window.CONTENT_SCALE_MODE_VIEWPORT if visible and quality == LIGHT else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if get_window().content_scale_mode != sizing:
+		get_window().content_scale_mode = sizing
 	if not visible:
 		return
-	watch_speed(delta)
 	commands = next
 	camera = info[1]
-	var moving := info[2] != clock
+	var moving := info[7] > 0.0
 	clock = info[2]
 	world_start = int(info[3])
 	actor_start = int(info[4])
@@ -317,10 +339,16 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 	ledges = canvas.ledges()
 	if int(info[0]) != stage:
 		enter(int(info[0]))
+		watch_again()
+	if moving:
+		watch_speed(delta)
 
-	# Sprites are drawn at the window's own resolution, so their pixels stay sharp.
-	var window := Vector2(get_window().size)
-	var pixels := Vector2i((SIZE * minf(window.x / SIZE.x, window.y / SIZE.y)).round())
+	# Full draws sprites at the window's own resolution, so their pixels stay sharp. Godot rounds the part
+	# between its black bars down to whole pixels.
+	var pixels := Vector2i(SIZE)
+	if quality == FULL:
+		var window := Vector2(get_window().size)
+		pixels = Vector2i((SIZE * minf(window.x / SIZE.x, window.y / SIZE.y) + Vector2(0.01, 0.01)).floor())
 	for view: SubViewport in [scenery_view, actor_view]:
 		if view.size != pixels:
 			view.size = pixels
@@ -546,6 +574,8 @@ func paint_hud(item: CanvasItem) -> void:
 		var rect := area(i)
 		if int(commands[i + 10]) == NAVY and tile_at(i) == Vector2.ZERO and rect.size.x < 600.0 and rect.size.y > 15.0:
 			item.draw_set_transform(Vector2.ZERO)
+			# Menus are nearly solid, so nothing behind them gets in the way of their words.
+			panel.bg_color.a = 0.95 if commands[i + 5] > 0.95 else 0.74
 			item.draw_style_box(panel, rect)
 		else:
 			paint_one(item, sheets, commands, i, tint_of(commands, i))
