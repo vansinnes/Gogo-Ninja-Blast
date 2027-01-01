@@ -2,6 +2,7 @@
 #include "Run.h"
 #include "Temple.h"
 #include "Foes.h"
+#include "Boss.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -206,6 +207,81 @@ inline void Run::templeGround(const Platform &q, int i, float offset)
                 sprite(temple::Leaves, a + j, b - 8, 26, 13, 0, 0xffffff, 1, templeSheet);
     }
 }
+constexpr int bossSheet = 5;
+// Stars circling the head of someone who is stunned.
+inline void Run::dizzy(float a, float b)
+{
+    for (int i = 0; i < 4; ++i)
+    {
+        const float t = world * 6 + i * pi / 2, size = 11 + 3 * sine(t);
+        sprite(Star, a + cosine(t) * 22 - size / 2, b + sine(t) * 6 - size / 2, size, size, world * 8, amber);
+    }
+}
+inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
+{
+    const int type = v.pattern % Assaults;
+    const bool rage = v.hp <= bossLife / 2, striking = v.attack > 0;
+    if (v.vault > 0)
+    {
+        sprite(Glow, v.target - 64, 264, 128, 49, 0, scarlet);
+        box(v.target - 34, 286, 68, 3, scarlet);
+    }
+    if (type == Pillars && (warn || striking))
+        for (int j = -2; j <= 2; ++j)
+        {
+            float f = v.target + j * 136;
+            box(f - 21, 0, 42, 289, scarlet, warn ? .26f : .94f);
+            box(f - 2, 0, 4, 289, warn ? scarlet : ivory);
+        }
+    if (type == Rush && (warn || striking))
+        box(v.dir < 0 ? 0 : a, b - 36, v.dir < 0 ? a : 640 - a, 3, scarlet, .9f);
+    sprite(Glow, a - 110, b - 158, 220, 220, 0, rage ? scarlet : 0xaa39ff);
+
+    int pose = oni::Idle + int(world * 5) % 4;
+    if (v.stun > 0)
+        pose = oni::Dazed + int(world * 3) % 2;
+    else if (v.vault > 0)
+        pose = oni::Jump + (v.vault < leapTime * .5f);
+    else if (quake > quakeTime * .35f)
+        pose = oni::Squat;
+    else if (striking)
+        pose = type == Volley    ? oni::Throw + (v.attack < .15f || v.attack > volleyGap - .03f)
+               : type == Upslash ? oni::Slash + int(bound((upslashTime - v.attack) * 15, 0, 2))
+               : type == Rush    ? oni::Charge + int(world * 13) % 2
+                                 : oni::Raise + int(world * 20) % 2;
+    else if (warn)
+        pose = type == Volley    ? int(oni::Throw)
+               : type == Upslash ? int(oni::Low)
+               : type == Rush    ? oni::Charge + 1
+                                 : oni::Raise + int(world * 9) % 2;
+    else if (v.clock > .6f && mag(x - v.x) > 96)
+        pose = oni::Walk + int(world * 6) % 4;
+
+    const int tint = rage ? 0xffa0a0 : 0xffffff;
+    const auto draw = [&](int i, float shift, int color, float alpha) {
+        const auto &f = oni::frames[i];
+        const float w = f.art.w * .5f, h = f.art.h * .5f;
+        sprite(f.art, v.dir < 0 ? a + shift + f.x * .5f : a + shift - f.x * .5f - w, b + f.y * .5f,
+               v.dir < 0 ? w : -w, h, 0, color, alpha, bossSheet);
+    };
+    if (type == Rush && striking)
+        for (int j = 3; j > 0; --j)
+            draw(pose, -v.dir * j * 20.f, 0xff5566, .42f - .1f * j);
+    draw(pose, 0, tint, 1);
+    if (type == Upslash && striking)
+        sprite(Arc, a + v.dir * 46 - 110, b - 178, 220, 220, v.dir > 0 ? -.45f : pi + .45f, 0xff8a94,
+               low(1, v.attack * 8));
+    // The stars he is about to throw gather in his free hand.
+    if (type == Volley && v.vault <= 0 && v.stun <= 0 && (warn || v.attack > .15f))
+    {
+        const float hx = a - v.dir * 22, hy = b - 90;
+        sprite(Glow, hx - 24, hy - 24, 48, 48, 0, scarlet);
+        for (int j = -1; j <= 1; ++j)
+            sprite(Star, hx + j * 7 - 7, hy - 7 - 3 * (j == 0), 14, 14, world * 9 + j, 0xff663f);
+    }
+    if (v.stun > 0)
+        dizzy(a + v.dir * 4, b - 116);
+}
 inline void Run::scene()
 {
     float offset = rounded(cam + shake * sine(world * 196));
@@ -284,10 +360,12 @@ inline void Run::scene()
             tile.h = 35;
         if (stage == MoonGate)
             templeGround(q, i, offset);
-        for (int j = 0; stage != MoonGate && j < q.w; j += 96)
+        // The arena floor continues past the screen, so shaking never shows its ends.
+        const int spare = stage == EclipseShrine && !i ? 96 : 0;
+        for (int j = -spare; stage != MoonGate && j < q.w + spare; j += 96)
         {
             Tile part = tile;
-            part.w = int(low(q.w - j, 96));
+            part.w = int(low(q.w + spare - j, 96));
             sprite(part, a + j, b);
             if (q.type != 3 && b + part.h < 360)
             {
@@ -333,31 +411,10 @@ inline void Run::scene()
         bool warn = v.clock <= .4f && v.attack <= 0 && (k != Patrol || mag(x - v.x) < 85);
         if (k == Demon)
         {
-            warn = v.clock <= .6f && v.attack <= 0 && v.vault <= 0;
-            if (v.vault > 0)
-            {
-                sprite(Glow, v.target - 64, 264, 128, 49, 0, scarlet);
-                box(v.target - 34, 286, 68, 3, scarlet);
-            }
-            if (warn || v.attack > 0)
-            {
-                if (v.pattern % 3 == 2)
-                    for (int j = -2; j <= 2; ++j)
-                    {
-                        float f = v.target + j * 136;
-                        box(f - 21, 0, 42, 289, scarlet, warn ? .26f : .94f);
-                        box(f - 2, 0, 4, 289, warn ? scarlet : ivory);
-                    }
-                if (v.pattern % 3 == 1)
-                    box(v.dir < 0 ? 0 : a, b - 30, v.dir < 0 ? a : 640 - a, 3, scarlet, .9f);
-            }
-            sprite(Glow, a - 94, b - 139, 188, 188, 0, v.hp <= bossLife / 2 ? scarlet : 0xaa39ff);
-            sprite(Oni, a - 45, b - 93 + 2 * sine(world * 5), 90 * v.dir, 94, 0,
-                   v.hp <= bossLife / 2 ? 0xff9999 : 0xffffff);
-            sprite(Sword, a + v.dir * 45 - 40, b - 45, 80 * v.dir, 17, v.dir * (warn ? -.93f : -.23f),
-                   0xff8a94);
-            if (v.attack > 0 && v.pattern % 3 == 1)
-                sprite(Arc, a - 74, b - 112, 148, 148, v.dir > 0 ? 0 : pi, 0xff5566);
+            warn = v.clock <= .6f && v.attack <= 0 && v.vault <= 0 && v.stun <= 0;
+            oniKing(v, a, b, warn);
+            // Also warn just before he recovers from his charge.
+            warn = warn || (v.stun > 0 && v.stun < .5f);
         }
         else if (k == Flyer)
         {
@@ -425,7 +482,7 @@ inline void Run::scene()
         }
         if (warn)
         {
-            float yy = b - (k == Demon ? 114 : k == Brute ? 90 : k == Runner ? 84 : 69);
+            float yy = b - (k == Demon ? 142 : k == Brute ? 90 : k == Runner ? 84 : 69);
             box(a - 7, yy - 3, 15, 20, navy);
             label("!", a, yy, 2, amber);
         }
@@ -476,6 +533,19 @@ inline void Run::scene()
             sprite(BurstArt, rounded(q.x - offset - w / 2), rounded(q.y - h / 2), w, h, 0, 0xffffff, low(1, q.ttl * 7),
                    foeSheet);
         }
+    // Dust rolls outwards from his feet.
+    if (quake > 0)
+    {
+        const float t = 1 - quake / quakeTime, ground = plats[0].y;
+        for (int j = 0; j < 20; ++j)
+        {
+            const int side = j % 2 ? 1 : -1, k = j / 2;
+            const float size = (15 + j * 7 % 11) * (.7f + t), rise = (10 + j * 13 % 34) * sine(low(1, t * 1.3f) * pi * .6f);
+            sprite(PuffArt, rounded(quakeX - offset + side * (22 + k * 5 + t * (30 + k * 15)) - size / 2),
+                   rounded(ground - rise - size * .6f), size, size, 0, j % 3 ? 0xd9d2f2 : 0xffffff,
+                   low(.95f, (1 - t) * 2.2f), foeSheet);
+        }
+    }
     float px = rounded(x - offset), py = rounded(y);
     if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0))
     {
@@ -501,11 +571,19 @@ inline void Run::scene()
         sprite(Glint, px + (dist + 26) * cosine(t) - 5, py - 27 + duck + (dist + 26) * sine(t), 10, 10, t, cyan,
                .92f);
     }
+    if (daze > 0 && mode == Running)
+    {
+        dizzy(px, py - 46);
+        label("STUNNED", px, py - 68, 1, amber);
+    }
+    else if (stage == EclipseShrine && enemies[0].vault > 0 && enemies[0].vault < .42f && mode == Running)
+        label("JUMP!", px, py - 74, 2, amber);
     for (auto &q : sparks)
         if (q.ttl > 0)
             box(rounded(q.x - offset), rounded(q.y), q.ttl > .18f ? 4 : 2, 2, q.color);
+    const float jolt = quake > 0 ? float(rounded(5 * quake / quakeTime * sine(world * 75))) : 0.f;
     for (int i = firstWorldQuad; i < count; ++i)
-        list[i].y += viewDrop();
+        list[i].y += viewDrop() + jolt;
     // HUD
     box(12, 11, 128, 38, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
@@ -581,9 +659,10 @@ inline void Run::overlay()
             label(keys[i], 153, 97 + i * 17, 1.5f, cyan, false);
             label(act[i], 283, 97 + i * 17, 1.5f, ivory, false);
         }
-        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 238, 1, amber);
-        label("CROUCH UNDER STARS AND ROCKETS.", 320, 250, 1, amber);
-        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 262, 1, amber);
+        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 231, 1, amber);
+        label("CROUCH UNDER STARS AND ROCKETS.", 320, 242, 1, amber);
+        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 253, 1, amber);
+        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 264, 1, amber);
         button(230, 278, "BACK");
     }
     else if (mode == Paused)

@@ -124,6 +124,19 @@ inline int toughness(int kind)
 {
     return kind == Demon ? bossLife : kind == Brute ? 6 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
 }
+// The Oni King's attacks, in the order he repeats them.
+enum Assault
+{
+    Volley,
+    Upslash,
+    Rush,
+    Pillars,
+    Assaults
+};
+// Seconds the Oni King is helpless after a charge, and the ninja after being caught by his landing.
+constexpr float stunTime = 2;
+// After landing the ground shakes for quakeTime, and only the first quakeHit of it can stun.
+constexpr float quakeTime = .6f, quakeHit = .12f, leapTime = .78f, volleyGap = .45f, upslashTime = .34f;
 constexpr float glide = 1.05f, charge = .85f;
 // A rocket cut out of the air blows up wider than the sword reaches, so cutting one is never safe.
 constexpr float impactBlast = 40, cutBlast = 100;
@@ -186,6 +199,7 @@ struct Enemy
     int dir = -1, lastHit = -1;
     float flash = 0, attack = 0, target = 0, vault = 0, launch = 0;
     int pattern = 0;
+    float stun = 0, wait = 0;
 };
 struct Shot
 {
@@ -229,6 +243,8 @@ struct Run
     float x = 0, y = 0, vx = 0, vy = 0, cam = 0, end = 0, aim = 0, swingAim = 0;
     float coy = 0, buffer = 0, swordBuffer = 0, dashBuffer = 0, slash = 0, lock = 0, dash = 0, cool = 0,
           iframe = 0, shake = 0, stop = 0, banner = 0, delay = 0;
+    // daze is the ninja's stun. quake is the landing shock, centred on quakeX.
+    float daze = 0, quake = 0, quakeX = 0;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
     // The DevMode button. A quick click toggles it, holding or dragging moves it.
@@ -349,6 +365,7 @@ struct Run
         airDash = true;
         crouch = false;
         vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = shake = stop = delay = 0;
+        daze = quake = 0;
         // Guards can stand close to where a stage starts, so the ninja begins with a moment of safety.
         iframe = 1.5f;
         banner = 1.65f;
@@ -671,32 +688,90 @@ struct Run
         return slash > 0 && distance < reach * reach &&
                (distance < 350 || (dot > 0 && dot * dot > distance * .126f));
     }
+    // One wave of the volley, aimed at where the ninja is now.
+    void volley(const Enemy &b, bool rage)
+    {
+        const float a = b.x + b.dir * 18, h = b.y - 52;
+        const int n = rage ? 4 : 2;
+        for (int i = -n; i <= n; ++i)
+            fire(a, h, angle(y - headHeight - h, x - a) + i * .245f, rage ? 218 : 178);
+    }
+    void land(Enemy &b)
+    {
+        b.y = b.base;
+        quake = quakeTime;
+        quakeX = b.x;
+        shake = high(shake, 13);
+        burst(b.x - 26, b.y, 20, 0xd1e4fe, 170);
+        burst(b.x + 26, b.y, 20, 0x8f86b5, 200);
+        sound(Clash);
+    }
+    // The shock runs through the whole arena, so only a ninja in the air escapes it.
+    void tremor(Enemy &b)
+    {
+        quake -= dt;
+        if (quake < quakeTime - quakeHit || floorId < 0 || daze > 0 || dev)
+            return;
+        daze = stunTime;
+        dash = slash = vx = buffer = swordBuffer = dashBuffer = 0;
+        // His next blow falls just after the ninja recovers, so being stunned is dangerous but not fatal.
+        b.clock = high(b.clock, stunTime + .35f);
+        burst(x, y - 30, 14, 0xffcf4d, 110);
+        sound(Hurt);
+    }
     void boss(Enemy &b)
     {
-        bool rage = b.hp <= bossLife / 2;
+        const bool rage = b.hp <= bossLife / 2;
+        const int type = b.pattern % Assaults;
+        if (quake > 0)
+            tremor(b);
+        if (b.stun > 0)
+        {
+            b.stun -= dt;
+            return;
+        }
         if (b.vault > 0)
         {
             b.vault = high(0, b.vault - dt);
-            float u = 1 - b.vault / .78f;
+            float u = 1 - b.vault / leapTime;
             b.x = b.launch + (b.target - b.launch) * u;
             b.y = b.base - 156 * 4 * u * (1 - u);
             b.dir = sign(x - b.x);
             if (mag(x - b.x) < 32 && mag(y - b.y) < 53)
                 hurt();
+            if (b.vault <= 0)
+                land(b);
             return;
         }
         if (b.attack > 0)
         {
+            const float before = b.attack;
             b.attack -= dt;
-            if (b.pattern % 3 == 1)
+            const float ahead = (x - b.x) * b.dir;
+            if (type == Volley)
             {
-                b.x = bound(b.x + b.dir * dt * (rage ? 710 : 580), 40, 600);
-                if (b.x <= 40 || b.x >= 600)
+                if (before > .15f && b.attack <= .15f)
+                    volley(b, rage);
+            }
+            else if (type == Upslash)
+            {
+                if (b.attack > upslashTime * .4f)
+                {
+                    b.x = bound(b.x + b.dir * dt * 130, 60, 580);
+                    if (ahead > -10 && ahead < 132 && y > b.y - 140)
+                        hurt();
+                }
+            }
+            else if (type == Rush)
+            {
+                b.x = bound(b.x + b.dir * dt * (rage ? 710 : 580), 60, 580);
+                if (b.x <= 60 || b.x >= 580)
                     b.attack = 0;
-                if (mag(x - b.x) < 52 && y > 224)
+                // The levelled blade reaches further than his body, but is easier to jump.
+                if ((mag(ahead) < 52 && y > 224) || (ahead > 0 && ahead < 118 && y > 248))
                     hurt();
             }
-            else if (b.pattern % 3 == 2)
+            else
             {
                 for (int k = -2; k <= 2; ++k)
                     if (mag(x - b.target - k * 136) < 23)
@@ -705,9 +780,16 @@ struct Run
             if (b.attack <= 0)
             {
                 b.clock = rage ? 1.05f : 1.43f;
-                if (b.pattern % 3 != 1)
+                if (type == Rush)
                 {
-                    b.vault = .78f;
+                    b.stun = stunTime;
+                    shake = high(shake, 9);
+                    burst(b.x + b.dir * 30, b.y - 50, 26, 0xffec94, 190);
+                    sound(Clash);
+                }
+                else if (type != Upslash)
+                {
+                    b.vault = leapTime;
                     b.launch = b.x;
                     b.target = x > 320 ? 105.f : 535.f;
                     burst(b.x, b.y - 10, 23, 0xee55ba);
@@ -717,27 +799,39 @@ struct Run
             }
             return;
         }
-        b.dir = sign(x - b.x);
+        // The upward slash commits to a side early, so the ninja can dash behind him.
+        if (type != Upslash || b.clock > .35f)
+            b.dir = sign(x - b.x);
         b.clock -= dt;
         if (b.clock > .6f)
         {
             b.target = x;
             if (mag(x - b.x) > 96)
-                b.x += b.dir * dt * (rage ? 100 : 67);
+                b.x += b.dir * dt * (rage ? 100 : 67) * (type == Upslash ? 2.2f : 1.f);
+            // He closes in before the upward slash, but does not chase forever.
+            if (type == Upslash && b.clock - dt <= .6f && mag(x - b.x) > 118 && b.wait < 1.2f)
+            {
+                b.wait += dt;
+                b.clock += dt;
+            }
             if (b.clock - dt <= .6f)
                 sound(Warning);
         }
         if (b.clock <= 0)
         {
-            int type = b.pattern % 3;
-            if (type == 0)
+            b.wait = 0;
+            if (type == Volley)
             {
-                int n = rage ? 4 : 2;
-                for (int i = -n; i <= n; ++i)
-                    fire(b.x, b.y - 46, angle(y - headHeight - (b.y - 46), x - b.x) + i * .245f, rage ? 218 : 178);
-                b.attack = .15f;
+                volley(b, rage);
+                b.attack = .15f + volleyGap;
             }
-            else if (type == 1)
+            else if (type == Upslash)
+            {
+                b.attack = upslashTime;
+                shake = high(shake, 3);
+                sound(Swipe);
+            }
+            else if (type == Rush)
                 b.attack = 1.03f;
             else
             {
@@ -793,7 +887,8 @@ struct Run
             if (b.kind == Demon)
             {
                 boss(b);
-                if (b.vault <= 0 && mag(x - b.x) < 34 && y > 216)
+                // He is safe to touch while stunned, so the ninja can get close.
+                if (b.vault <= 0 && b.stun <= 0 && mag(x - b.x) < 34 && y > 216)
                     hurt();
                 continue;
             }
@@ -939,7 +1034,14 @@ struct Run
     }
     void move(int taps)
     {
-        int direction = int((held & Right) != 0) - int((held & Left) != 0);
+        // A stunned ninja ignores every key, but still falls.
+        const int keys = daze > 0 ? 0 : held;
+        if (daze > 0)
+        {
+            daze -= dt;
+            taps = 0;
+        }
+        int direction = int((keys & Right) != 0) - int((keys & Left) != 0);
         if ((taps & Jump) && !dev)
             buffer = .115f;
         if (taps & Dodge)
@@ -975,7 +1077,7 @@ struct Run
                 iframe = high(iframe, .18f);
                 sound(Dash);
             }
-            if (!clickBlocked && ((held & Cut) || swordBuffer > 0) && lock <= 0)
+            if (!clickBlocked && ((keys & Cut) || swordBuffer > 0) && lock <= 0)
             {
                 swordBuffer = 0;
                 swingAim = aim;
@@ -988,7 +1090,7 @@ struct Run
                 vx = direction * (crouch ? sneakSpeed : 214.f);
             else
                 vx *= floorId >= 0 ? .38f : .77f;
-            if (!(held & Jump) && vy < -165)
+            if (!(keys & Jump) && vy < -165)
                 vy = -165;
         }
         const float last = y, lastX = x;
@@ -1002,7 +1104,7 @@ struct Run
         {
             x += vx * dt;
             if (dev)
-                vy = (int((held & Down) != 0) - int((held & (Jump | Up)) != 0)) * flySpeed;
+                vy = (int((keys & Down) != 0) - int((keys & (Jump | Up)) != 0)) * flySpeed;
             else
                 vy = low(575, vy + dt * 1050);
             y += vy * dt;
@@ -1048,7 +1150,7 @@ struct Run
                 hurt();
             break;
         }
-        crouch = (held & Down) && floorId >= 0 && dash <= 0 && !dev;
+        crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && !dev;
         if (y > 404)
             fail();
         if (stage != EclipseShrine)
@@ -1144,9 +1246,9 @@ struct Run
             iframe -= dt;
             effects(dt);
             float dx = mx + cam - x, dy = my - chest() - viewDrop();
-            if (dx * dx + dy * dy > 4)
+            if (daze <= 0 && dx * dx + dy * dy > 4)
                 aim = angle(dy, dx);
-            if (mag(dx) > 2)
+            if (daze <= 0 && mag(dx) > 2)
                 face = sign(dx);
             platforms();
             move(queued);
@@ -1161,6 +1263,8 @@ struct Run
     void templeDecor(float offset);
     void masonry(float a, float b, float w, float h, float offset);
     void templeGround(const Platform &q, int i, float offset);
+    void oniKing(const Enemy &v, float a, float b, bool warn);
+    void dizzy(float a, float b);
     void overlay();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,
                 float alpha = 1, int sheet = 0);

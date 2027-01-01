@@ -19,6 +19,15 @@ One hit is fatal, and you return to the last checkpoint. Crouching ducks the sta
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
+The Oni King repeats four attacks, and fights faster below half health:
+
+- **Star volley**: two waves of stars, each aimed at where you are when he throws it.
+- **Upward slash**: closes in, drops his blade behind him, then cuts from the ground to above his head. Back away or dash behind him. It reaches the side ledges.
+- **Charge**: jump over it or dash through. He is stunned for 2 seconds afterwards and safe to touch, so this is the time to hit him.
+- **Pillars**: stand between the marked columns.
+
+After the volley and the pillars he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
+
 Three enemies join the patrols, throwers and fliers:
 
 - **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Crouch under it or jump over it. Cutting it sets off a much wider blast that reaches you, unless you are dashing.
