@@ -17,6 +17,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 config/name="GoGo Ninja Blast!"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://art/Icon.png"
 config/windows_native_icon="res://art/Ninja.ico"
 
 [display]
