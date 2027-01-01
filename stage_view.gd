@@ -14,6 +14,8 @@ const GLOW := Vector2(503, 119)
 const ARC := Vector2(712, 185)
 const WALLS := Rect2(1100, 185, 390, 160)
 const MOSS := Rect2(1198, 185, 96, 160)
+# How wide the glow behind the boss is, in native/Paint.h. No other glow has this size.
+const AURA := 220.0
 const FONT := Vector2(6, 0)
 const FONT_END := Vector2(678, 9)
 const WINDOWS: Array[float] = [21.0, 74.0]
@@ -27,35 +29,35 @@ const ROOFS := 0
 const LOOKS: Array[Dictionary] = [
 	{
 		"region": Rect2(3, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.731, 0.231),
-		"glow": Color(0.25, 0.75, 1.0), "haze": Color(0.17, 0.29, 0.6), "ambient": Color(0.84, 0.86, 0.98),
+		"glow": Color(0.25, 0.75, 1.0), "haze": Color(0.17, 0.29, 0.6), "ambient": Color(0.95, 0.96, 1.02),
 		"shaft": 0.5, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
 		"lift": Color(0.0, 0.004, 0.02), "gain": Color(1.0, 1.0, 1.04),
 		"grass": Color(0.16, 0.34, 0.36), "density": 0.35,
 		"mote": Color(1.0, 0.66, 0.9), "spark": Color(1.0, 0.8, 0.45), "wind": Vector2(-26, 16),
 	}, {
 		"region": Rect2(0, 0, 791, 405), "sheet": 3, "span": 700.0, "sun": Vector2(0.851, 0.183),
-		"glow": Color(0.35, 0.8, 1.0), "haze": Color(0.13, 0.24, 0.52), "ambient": Color(0.88, 0.89, 0.98),
+		"glow": Color(0.35, 0.8, 1.0), "haze": Color(0.13, 0.24, 0.52), "ambient": Color(0.96, 0.97, 1.02),
 		"shaft": 0.5, "water": 326.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
 		"lift": Color(0.0, 0.004, 0.02), "gain": Color(1.02, 1.0, 1.02),
 		"grass": Color(0.2, 0.5, 0.36), "density": 0.9,
 		"mote": Color(1.0, 0.25, 0.3), "spark": Color(1.0, 0.85, 0.4), "wind": Vector2(-20, 14),
 	}, {
 		"region": Rect2(839, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.33, -0.1),
-		"glow": Color(0.7, 1.0, 0.72), "haze": Color(0.2, 0.52, 0.46), "ambient": Color(0.84, 0.95, 0.9),
+		"glow": Color(0.7, 1.0, 0.72), "haze": Color(0.2, 0.52, 0.46), "ambient": Color(0.95, 1.0, 0.96),
 		"shaft": 0.55, "water": 338.0, "falls": 1.0, "window": Color(0.45, 1.0, 0.6),
 		"lift": Color(0.0, 0.012, 0.01), "gain": Color(1.0, 1.02, 0.98),
 		"grass": Color(0.3, 0.68, 0.34), "density": 1.0,
 		"mote": Color(0.55, 0.9, 0.5), "spark": Color(0.5, 1.0, 0.95), "wind": Vector2(-12, 12),
 	}, {
 		"region": Rect2(3, 474, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.353, 0.625),
-		"glow": Color(1.0, 0.6, 0.22), "haze": Color(0.5, 0.2, 0.2), "ambient": Color(0.98, 0.86, 0.84),
+		"glow": Color(1.0, 0.6, 0.22), "haze": Color(0.5, 0.2, 0.2), "ambient": Color(1.03, 0.97, 0.92),
 		"shaft": 0.42, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
 		"lift": Color(0.016, 0.0, 0.008), "gain": Color(1.03, 0.99, 0.94),
 		"grass": Color(0.62, 0.24, 0.16), "density": 0.6,
 		"mote": Color(1.0, 0.3, 0.16), "spark": Color(1.0, 0.62, 0.22), "wind": Vector2(-34, -8),
 	}, {
 		"region": Rect2(839, 474, 830, 464), "sheet": 2, "span": 640.0, "sun": Vector2(0.51, 0.285),
-		"glow": Color(1.0, 0.3, 0.62), "haze": Color(0.36, 0.2, 0.55), "ambient": Color(0.92, 0.86, 0.99),
+		"glow": Color(1.0, 0.3, 0.62), "haze": Color(0.36, 0.2, 0.55), "ambient": Color(0.99, 0.95, 1.01),
 		"shaft": 0.45, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
 		"lift": Color(0.01, 0.0, 0.02), "gain": Color(1.02, 0.98, 1.02),
 		"grass": Color(0.42, 0.26, 0.56), "density": 0.45,
@@ -493,20 +495,22 @@ func paint_lights(item: CanvasItem) -> void:
 	for i in range(world_start * STRIDE, hud_start * STRIDE, STRIDE):
 		var tile := tile_at(i)
 		if tile == GLOW:
-			paint_light(item, area(i), 2.4, tint_of(commands, i), 0.85)
+			# The boss's wide aura hangs behind him. At full strength it would dye his armour.
+			var aura := commands[i + 2] == AURA
+			paint_light(item, area(i), 1.5 if aura else 2.4, tint_of(commands, i), 0.16 if aura else 0.85)
 		elif tile == ARC:
 			paint_light(item, area(i), 1.1, slash_light(i), 0.22)
 		elif WALLS.has_point(tile) and tile.y == WALLS.position.y and commands[i + 3] > 89.0:
 			var tint: Color = LOOKS[stage].window
 			for at in WINDOWS:
 				if at + 10.0 < commands[i + 2]:
-					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + 41, 48, 56), 2.2, tint, 0.5)
+					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + 41, 48, 56), 2.4, tint, 0.6)
 
 func paint_halos(item: CanvasItem) -> void:
 	for i in range(world_start * STRIDE, hud_start * STRIDE, STRIDE):
 		var tile := tile_at(i)
 		if tile == GLOW:
-			paint_light(item, area(i), 1.6, tint_of(commands, i), 0.62)
+			paint_light(item, area(i), 1.6, tint_of(commands, i), 0.75)
 		elif tile == ARC:
 			paint_light(item, area(i), 1.1, slash_light(i), 0.25)
 
@@ -517,7 +521,8 @@ func slash_light(i: int) -> Color:
 
 func paint_light(item: CanvasItem, rect: Rect2, grow: float, tint: Color, power: float) -> void:
 	var size := rect.size * grow
-	tint.a *= power
+	# Squared, because adding a pale colour to a blue sky makes white. Amber then stays amber.
+	tint = Color(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b, tint.a * power)
 	item.draw_texture_rect(halo, Rect2(rect.get_center() - size * 0.5, size), false, tint)
 
 # Decals: painted crests on some walls, and the burns and cracks the fight leaves. The scenery shader
