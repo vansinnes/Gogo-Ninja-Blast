@@ -23,45 +23,64 @@ const NAVY := 0x060921
 # Ledge types from native/Run.h that can carry grass.
 const PLANTED: Array[int] = [0, 1, 2, 4]
 const ROOFS := 0
+const TEMPLE := 1
+# Ledge types with spikes on them, and how far the spikes reach from the left edge.
+const SPIKED: Array[int] = [1, 4]
+const SPIKES_END := 84.0
+# Rows of art/Flakes.png, in the order that drift.gdshader knows.
+enum { PETAL, MAPLE, LEAF, ASH, EMBER, SPARK, SPRAY }
+# Tufts in art/Grass.png, 16 by 16 each, by where they stand in a clump.
+const TUFT := 16.0
+const LOW_TUFTS: Array[int] = [0, 1, 5, 7]
+const TALL_TUFTS: Array[int] = [2, 3, 2, 4, 6]
+# Regions of art/Decals.png. Each burn and crack has a second picture, which glows while it is fresh.
+const DECALS := preload("res://art/Decals.png")
+const BURNS: Array[Rect2] = [Rect2(224, 0, 48, 48), Rect2(224, 48, 48, 48), Rect2(0, 0, 112, 112), Rect2(112, 0, 112, 112)]
+const CRACKS: Array[Rect2] = [Rect2(0, 112, 148, 58), Rect2(0, 172, 148, 58), Rect2(150, 112, 148, 58), Rect2(150, 172, 148, 58)]
+const CRESTS: Array[Rect2] = [Rect2(272, 0, 24, 24), Rect2(272, 24, 24, 24)]
+const CREST := Color(0.95, 0.78, 0.55, 0.55)
+# The wall art repeats after this many pixels, with bare wall in the middle.
+const WALLS_STEP := 96.0
+const TALISMANS: Array[Rect2] = [Rect2(272, 50, 10, 23), Rect2(284, 50, 10, 23)]
 
 # One look for each stage. sun is the main light's place in the art, as a fraction of it, and span is
 # how wide that art is on screen. water is the height of the water line, or 0 for none.
 const LOOKS: Array[Dictionary] = [
 	{
-		"region": Rect2(3, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.731, 0.231),
-		"glow": Color(0.25, 0.75, 1.0), "haze": Color(0.17, 0.29, 0.6), "ambient": Color(0.95, 0.96, 1.02),
-		"shaft": 0.5, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
-		"lift": Color(0.0, 0.004, 0.02), "gain": Color(1.0, 1.0, 1.04),
-		"grass": Color(0.16, 0.34, 0.36), "density": 0.35,
-		"mote": Color(1.0, 0.66, 0.9), "spark": Color(1.0, 0.8, 0.45), "wind": Vector2(-26, 16),
+		"region": Rect2(3, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.734, 0.231),
+		"glow": Color(0.38, 0.76, 1.0), "haze": Color(0.2, 0.3, 0.54), "ambient": Color(0.95, 0.96, 1.02),
+		"shaft": 0.55, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
+		"lift": Color(0.008, 0.008, 0.03), "gain": Color(1.03, 1.0, 1.0),
+		"grass": Color(0.26, 0.52, 0.5), "density": 0.6, "bloom": Color(0.86, 0.76, 0.9),
+		"mote": PETAL, "spark": PETAL, "wind": Vector2(-26, 16),
 	}, {
-		"region": Rect2(0, 0, 791, 405), "sheet": 3, "span": 700.0, "sun": Vector2(0.851, 0.183),
-		"glow": Color(0.35, 0.8, 1.0), "haze": Color(0.13, 0.24, 0.52), "ambient": Color(0.96, 0.97, 1.02),
-		"shaft": 0.5, "water": 326.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
-		"lift": Color(0.0, 0.004, 0.02), "gain": Color(1.02, 1.0, 1.02),
-		"grass": Color(0.2, 0.5, 0.36), "density": 0.9,
-		"mote": Color(1.0, 0.25, 0.3), "spark": Color(1.0, 0.85, 0.4), "wind": Vector2(-20, 14),
+		"region": Rect2(0, 0, 791, 405), "sheet": 3, "span": 700.0, "sun": Vector2(0.852, 0.184),
+		"glow": Color(0.45, 0.84, 1.0), "haze": Color(0.14, 0.27, 0.46), "ambient": Color(0.96, 0.97, 1.02),
+		"shaft": 0.55, "water": 326.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
+		"lift": Color(0.0, 0.012, 0.024), "gain": Color(1.0, 1.02, 1.02),
+		"grass": Color(0.27, 0.6, 0.42), "density": 1.1, "bloom": Color(0.95, 0.9, 0.98),
+		"mote": MAPLE, "spark": MAPLE, "wind": Vector2(-20, 14),
 	}, {
 		"region": Rect2(839, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.33, -0.1),
-		"glow": Color(0.7, 1.0, 0.72), "haze": Color(0.2, 0.52, 0.46), "ambient": Color(0.95, 1.0, 0.96),
-		"shaft": 0.55, "water": 338.0, "falls": 1.0, "window": Color(0.45, 1.0, 0.6),
-		"lift": Color(0.0, 0.012, 0.01), "gain": Color(1.0, 1.02, 0.98),
-		"grass": Color(0.3, 0.68, 0.34), "density": 1.0,
-		"mote": Color(0.55, 0.9, 0.5), "spark": Color(0.5, 1.0, 0.95), "wind": Vector2(-12, 12),
+		"glow": Color(0.78, 1.0, 0.66), "haze": Color(0.22, 0.5, 0.45), "ambient": Color(0.95, 1.0, 0.96),
+		"shaft": 0.6, "water": 332.0, "falls": 1.0, "window": Color(0.45, 1.0, 0.6),
+		"lift": Color(0.0, 0.016, 0.016), "gain": Color(1.03, 1.02, 0.94),
+		"grass": Color(0.42, 0.82, 0.36), "density": 1.5, "bloom": Color(1.0, 0.95, 0.62),
+		"mote": LEAF, "spark": SPRAY, "wind": Vector2(-14, 12),
 	}, {
-		"region": Rect2(3, 474, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.353, 0.625),
-		"glow": Color(1.0, 0.6, 0.22), "haze": Color(0.5, 0.2, 0.2), "ambient": Color(1.03, 0.97, 0.92),
-		"shaft": 0.42, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
-		"lift": Color(0.016, 0.0, 0.008), "gain": Color(1.03, 0.99, 0.94),
-		"grass": Color(0.62, 0.24, 0.16), "density": 0.6,
-		"mote": Color(1.0, 0.3, 0.16), "spark": Color(1.0, 0.62, 0.22), "wind": Vector2(-34, -8),
+		"region": Rect2(3, 474, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.35, 0.638),
+		"glow": Color(1.0, 0.5, 0.17), "haze": Color(0.52, 0.2, 0.2), "ambient": Color(1.03, 0.97, 0.92),
+		"shaft": 0.75, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
+		"lift": Color(0.02, 0.0, 0.02), "gain": Color(1.04, 0.97, 0.92),
+		"grass": Color(0.72, 0.34, 0.16), "density": 0.9, "bloom": Color(1.0, 0.78, 0.4),
+		"mote": ASH, "spark": EMBER, "wind": Vector2(-34, -8),
 	}, {
-		"region": Rect2(839, 474, 830, 464), "sheet": 2, "span": 640.0, "sun": Vector2(0.51, 0.285),
-		"glow": Color(1.0, 0.3, 0.62), "haze": Color(0.36, 0.2, 0.55), "ambient": Color(0.99, 0.95, 1.01),
-		"shaft": 0.45, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
-		"lift": Color(0.01, 0.0, 0.02), "gain": Color(1.02, 0.98, 1.02),
-		"grass": Color(0.42, 0.26, 0.56), "density": 0.45,
-		"mote": Color(0.85, 0.5, 1.0), "spark": Color(1.0, 0.45, 0.75), "wind": Vector2(-16, -12),
+		"region": Rect2(839, 474, 830, 464), "sheet": 2, "span": 640.0, "sun": Vector2(0.508, 0.28),
+		"glow": Color(1.0, 0.3, 0.6), "haze": Color(0.34, 0.19, 0.52), "ambient": Color(0.99, 0.95, 1.01),
+		"shaft": 0.5, "water": 0.0, "falls": 0.0, "window": Color(1.0, 0.56, 0.2),
+		"lift": Color(0.012, 0.0, 0.026), "gain": Color(1.03, 0.97, 1.02),
+		"grass": Color(0.5, 0.33, 0.68), "density": 0.8, "bloom": Color(0.95, 0.24, 0.42),
+		"mote": SPARK, "spark": SPARK, "wind": Vector2(-16, -12),
 	},
 ]
 
@@ -105,9 +124,8 @@ var shaft_sheet: CanvasItem
 var halo: GradientTexture2D
 var panel: StyleBoxFlat
 var grass: MultiMeshInstance2D
-var leaves: GPUParticles2D
-var embers: GPUParticles2D
-var bokeh: GPUParticles2D
+var far_drift: GPUParticles2D
+var near_drift: GPUParticles2D
 
 func _ready() -> void:
 	var settings := ConfigFile.new()
@@ -132,7 +150,7 @@ func _ready() -> void:
 	scenery_view = add_view(true)
 	add_layer(scenery_view, paint_scenery)
 	grass = MultiMeshInstance2D.new()
-	grass.texture = tuft()
+	grass.texture = preload("res://art/Grass.png")
 	grass.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grass.material = shader_material("grass")
 	scenery_view.add_child(grass)
@@ -148,8 +166,8 @@ func _ready() -> void:
 	backdrop.set_shader_parameter("mid_art", preload("res://art/RoofsMid.png"))
 	backdrop.set_shader_parameter("near_art", preload("res://art/RoofsNear.png"))
 	backdrop.set_shader_parameter("trees_art", preload("res://art/Temple.png"))
-	leaves = add_particles(70, 3.0, 10.0)
-	add_layer(self, paint_halos, true)
+	far_drift = add_particles(64, 0.5, 0.85)
+	add_layer(self, paint_halos)
 	scenery = shader_material("surface")
 	add_screen(self, scenery)
 	actors = shader_material("surface")
@@ -160,19 +178,18 @@ func _ready() -> void:
 	add_screen(self, mist)
 	shaft_sheet = add_screen(self, shader_material("add"))
 	shaft_sheet.material.set_shader_parameter("picture", shaft_view.get_texture())
-	embers = add_particles(46, 2.0, 7.0)
-	embers.material = CanvasItemMaterial.new()
-	embers.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	bokeh = add_particles(7, 46.0, 14.0)
-	bokeh.material = embers.material
-	bokeh.texture = radial([0.0, 0.7, 0.86, 1.0], [0.55, 0.7, 0.9, 0.0])
-	bokeh.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	near_drift = add_particles(20, 1.0, 1.0)
+	# Godot copies the screen only once by itself, for the water. This copies it again with all the rest.
+	var copy := BackBufferCopy.new()
+	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(copy)
 	finish = shader_material("finish")
 	add_screen(self, finish)
 	add_layer(self, paint_hud)
 
 	for material: ShaderMaterial in [scenery, shafts]:
 		material.set_shader_parameter("actors", actor_view.get_texture())
+	water.set_shader_parameter("scenery", scenery_view.get_texture())
 	shafts.set_shader_parameter("scenery", scenery_view.get_texture())
 	scenery.set_shader_parameter("world", scenery_view.get_texture())
 	scenery.set_shader_parameter("marks", mark_view.get_texture())
@@ -195,20 +212,6 @@ func radial(stops: Array, alphas: Array) -> GradientTexture2D:
 		colors.append(Color(1, 1, 1, alpha))
 	texture.gradient.colors = colors
 	return texture
-
-# A tuft of grass in grey, which each stage tints.
-func tuft() -> ImageTexture:
-	var rows: Array[String] = [
-		"....2.......", ".2..2...3...", ".2..22..3..1", "..2.12.33.1.", "1.22122321.1",
-		".1212132211.", "..122122111.", "..111211111.",
-	]
-	var image := Image.create(12, 8, false, Image.FORMAT_RGBA8)
-	for y in rows.size():
-		for x in 12:
-			var shade := rows[y][x]
-			if shade != ".":
-				image.set_pixel(x, y, Color(1, 1, 1).darkened([0.0, 0.62, 0.36, 0.05][int(shade)]))
-	return ImageTexture.create_from_image(image)
 
 func shader_material(shader: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -246,43 +249,22 @@ func add_view(transparent: bool) -> SubViewport:
 	views.append(view)
 	return view
 
-# Particles simulated on the graphics card. They drift around the camera, wrapped in a wide box.
-func add_particles(amount: int, size: float, life: float) -> GPUParticles2D:
+# Particles simulated on the graphics card. Depth is how fast they slide past as the camera moves.
+func add_particles(amount: int, depth: float, strength: float) -> GPUParticles2D:
 	var particles := GPUParticles2D.new()
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process.emission_box_extents = Vector3(520, 230, 0)
-	process.gravity = Vector3.ZERO
-	process.spread = 25.0
-	process.angle_min = -180.0
-	process.angle_max = 180.0
-	process.angular_velocity_min = -90.0
-	process.angular_velocity_max = 90.0
-	process.scale_min = 0.5
-	process.scale_max = 1.3
-	process.turbulence_enabled = true
-	process.turbulence_noise_strength = 1.2
-	process.turbulence_noise_scale = 3.0
-	process.turbulence_influence_min = 0.02
-	process.turbulence_influence_max = 0.07
-	var fade := CurveTexture.new()
-	fade.curve = Curve.new()
-	for point: Vector2 in [Vector2(0, 0), Vector2(0.15, 1), Vector2(0.8, 1), Vector2(1, 0)]:
-		fade.curve.add_point(point)
-	process.alpha_curve = fade
+	var process := ShaderMaterial.new()
+	process.shader = preload("res://shaders/drift.gdshader")
+	process.set_shader_parameter("depth", depth)
+	process.set_shader_parameter("strength", strength)
 	particles.process_material = process
-	var dot := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	dot.fill(Color.WHITE)
-	dot.resize(int(size), int(size))
-	particles.texture = ImageTexture.create_from_image(dot)
-	if size > 20.0:
-		process.scale_min = size / 128.0 * 0.5
-		process.scale_max = size / 128.0
+	particles.material = shader_material("flake")
+	particles.texture = preload("res://art/Flakes.png")
+	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	particles.amount = amount
-	particles.lifetime = life
-	particles.preprocess = life
-	particles.local_coords = true
-	particles.visibility_rect = Rect2(-2000, -2000, 4000, 4000)
+	# All of them exist from the start, and the shader places them anew each frame.
+	particles.explosiveness = 1.0
+	particles.fixed_fps = 0
+	particles.visibility_rect = Rect2(Vector2.ZERO, SIZE)
 	add_child(particles)
 	return particles
 
@@ -351,11 +333,10 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 	if quality == FULL:
 		var window := Vector2(get_window().size)
 		pixels = Vector2i((SIZE * minf(window.x / SIZE.x, window.y / SIZE.y) + Vector2(0.01, 0.01)).floor())
-	for view: SubViewport in [scenery_view, actor_view]:
+	for view: SubViewport in [scenery_view, actor_view, mark_view]:
 		if view.size != pixels:
 			view.size = pixels
 	shaft_sheet.visible = quality == FULL
-	bokeh.visible = quality == FULL
 	if quality < FULL:
 		shaft_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -371,13 +352,10 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 	backdrop.set_shader_parameter("far_x", commands[0])
 	grass.position = Vector2(-camera, drop)
 	grass.material.set_shader_parameter("clock", clock)
-	# Each kind of particle has its own depth, so it slides past at its own speed.
-	for pair: Array in [[leaves, 0.5], [embers, 0.85], [bokeh, 1.5]]:
-		var particles: GPUParticles2D = pair[0]
-		var slide: float = camera * pair[1]
-		particles.position = Vector2(320.0 - slide, 180.0)
-		particles.process_material.emission_shape_offset = Vector3(slide, 0, 0)
-		particles.speed_scale = 1.0 if moving else 0.0
+	for particles: GPUParticles2D in [far_drift, near_drift]:
+		particles.process_material.set_shader_parameter("camera", Vector2(camera, -drop))
+		particles.process_material.set_shader_parameter("clock", clock)
+		particles.process_material.set_shader_parameter("water_line", look.water + drop)
 	for layer in layers:
 		layer.queue_redraw()
 
@@ -412,46 +390,61 @@ func enter(next: int) -> void:
 			material.set_shader_parameter(key, Vector3(color.r, color.g, color.b))
 		material.set_shader_parameter("shaft", look.shaft)
 		material.set_shader_parameter("falls", look.falls)
-	dress(leaves, look.mote, look.wind, 1.0)
-	dress(embers, look.spark, look.wind * 0.6, 0.85)
-	dress(bokeh, look.spark.lerp(look.glow, 0.5), look.wind * 0.5, 0.16)
+	dress(far_drift, look, 0.5 if look.spark == EMBER else 0.0)
+	dress(near_drift, look, 0.7)
+	# Few leaves pass in front of the fighters. Sparks and spray are small enough for more.
+	near_drift.amount = 44 if look.spark > ASH else 20
 	plant(look)
 
-func dress(particles: GPUParticles2D, color: Color, wind: Vector2, alpha: float) -> void:
-	var process: ParticleProcessMaterial = particles.process_material
-	process.color = Color(color, alpha)
-	process.direction = Vector3(wind.x, wind.y, 0).normalized()
-	process.initial_velocity_min = wind.length() * 0.6
-	process.initial_velocity_max = wind.length() * 1.5
-	particles.restart()
+# Fills the air with the leaves and sparks of a stage. share is the part that are sparks.
+func dress(particles: GPUParticles2D, look: Dictionary, share: float) -> void:
+	var process: ShaderMaterial = particles.process_material
+	process.set_shader_parameter("kind", look.mote)
+	process.set_shader_parameter("other", look.spark)
+	process.set_shader_parameter("share", share)
+	process.set_shader_parameter("wind", look.wind)
 
-# One draw call for all the grass of a stage.
+# One draw call for all the grass of a stage. It grows in clumps that are tallest in the middle.
 func plant(look: Dictionary) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7 + stage
-	var spots: Array[Vector3] = []
+	var places: Array[Vector2] = []
+	var kinds: Array[int] = []
 	for i in range(0, ledges.size(), 4):
-		if not PLANTED.has(int(ledges[i + 3])):
+		var type := int(ledges[i + 3])
+		if not PLANTED.has(type):
 			continue
-		var at := ledges[i] + 4.0
-		while at < ledges[i] + ledges[i + 2] - 8.0:
-			if random.randf() < look.density:
-				spots.append(Vector3(at, ledges[i + 1] + 1.0, random.randf_range(0.6, 1.15)))
-			at += random.randf_range(5.0, 17.0)
+		# Spikes must always stand clear.
+		var at := ledges[i] + (SPIKES_END + TUFT * 0.5 if SPIKED.has(type) else 6.0)
+		var end := ledges[i] + ledges[i + 2] - 6.0
+		at += random.randf_range(0.0, 24.0)
+		while at < end:
+			var wide := random.randf_range(12.0, 64.0)
+			var x := at
+			while x < minf(at + wide, end):
+				var middle := 1.0 - absf((x - at) / wide * 2.0 - 1.0)
+				var group := TALL_TUFTS if random.randf() < middle * 0.8 else LOW_TUFTS
+				places.append(Vector2(roundf(x), ledges[i + 1] + 1.0))
+				kinds.append(group[random.randi() % group.size()])
+				x += random.randf_range(4.0, 9.0)
+			at += wide + random.randf_range(10.0, 44.0) / look.density
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(12, 8)
-	# The bottom edge sits on the ledge. The mesh's own y axis points up.
-	mesh.center_offset = Vector3(0, 4, 0)
+	mesh.size = Vector2(TUFT, TUFT)
+	# The bottom edge sits on the ledge. The mesh's own y axis points up. The cuts let stems curve.
+	mesh.center_offset = Vector3(0, TUFT * 0.5, 0)
+	mesh.subdivide_depth = 7
 	var many := MultiMesh.new()
 	many.mesh = mesh
 	many.use_colors = true
-	many.instance_count = spots.size()
-	for i in spots.size():
-		var size := spots[i].z
-		var flip := -1.0 if random.randf() < 0.5 else 1.0
-		many.set_instance_transform_2d(i, Transform2D(Vector2(size * flip, 0), Vector2(0, -size), Vector2(spots[i].x, spots[i].y)))
-		many.set_instance_color(i, Color(look.grass).lightened(random.randf() * 0.22))
+	many.use_custom_data = true
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform_2d(i, Transform2D(Vector2.RIGHT, Vector2.UP, places[i]))
+		many.set_instance_color(i, Color(look.grass).darkened(random.randf() * 0.35))
+		many.set_instance_custom_data(i, Color(kinds[i], places[i].x, random.randi() % 2, 0))
 	grass.multimesh = many
+	grass.material.set_shader_parameter("wind", look.wind)
+	grass.material.set_shader_parameter("bloom", Vector3(look.bloom.r, look.bloom.g, look.bloom.b))
 
 static func tint_of(list: PackedFloat32Array, i: int) -> Color:
 	return Color.hex((int(list[i + 10]) << 8) | clampi(roundi(list[i + 5] * 255.0), 0, 255))
@@ -525,50 +518,46 @@ func paint_light(item: CanvasItem, rect: Rect2, grow: float, tint: Color, power:
 	tint = Color(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b, tint.a * power)
 	item.draw_texture_rect(halo, Rect2(rect.get_center() - size * 0.5, size), false, tint)
 
-# Decals: painted crests on some walls, and the burns and cracks the fight leaves. The scenery shader
-# keeps them on the walls.
+# Decals: old crests and paper charms on some walls, and the burns and cracks the fight leaves. The
+# scenery shader keeps them on the walls.
 func paint_marks(item: CanvasItem) -> void:
 	item.draw_set_transform(Vector2(-camera, drop))
 	for i in range(0, ledges.size(), 4):
-		var x := ledges[i]
 		var wide := ledges[i + 2]
-		if int(ledges[i + 3]) in [3, 5, 6] or wide < 150.0 or x + wide < camera or x > camera + SIZE.x:
-			continue
-		if int(x) % 3 == 0:
-			paint_crest(item, Vector2(x + wide * 0.5, ledges[i + 1] + 54.0), int(x))
+		if PLANTED.has(int(ledges[i + 3])) and wide >= 150.0 and ledges[i] + wide > camera and ledges[i] < camera + SIZE.x:
+			paint_crest(item, Vector2(ledges[i], ledges[i + 1]), wide)
 	for i in range(0, marks.size(), 5):
-		var at := Vector2(marks[i], marks[i + 1])
+		var at := Vector2(marks[i], marks[i + 1]).round()
 		var size := marks[i + 2]
 		var age := marks[i + 3]
-		var fade := clampf(1.0 - age / 14.0, 0.0, 1.0)
+		var fade := clampf((14.0 - age) / 3.0, 0.0, 1.0)
 		if fade <= 0.0 or absf(at.x - camera - 320.0) > 460.0:
 			continue
-		var turn := RandomNumberGenerator.new()
-		turn.seed = int(at.x * 7.0 + at.y)
-		if marks[i + 4] == 0.0:
-			for k in 9:
-				var spot := at + Vector2.from_angle(turn.randf() * TAU) * size * turn.randf_range(0.0, 0.55)
-				var wide_spot := size * turn.randf_range(0.5, 1.1)
-				item.draw_texture_rect(halo, Rect2(spot - Vector2.ONE * wide_spot * 0.5, Vector2.ONE * wide_spot), false,
-					Color(0.03, 0.02, 0.03, 0.75 * fade))
-			item.draw_texture_rect(halo, Rect2(at - Vector2.ONE * size * 0.5, Vector2.ONE * size), false,
-				Color(1.0, 0.35, 0.08, maxf(0.0, 0.9 - age * 0.6)))
-		else:
-			for k in 11:
-				var point := at + Vector2(turn.randf_range(-size, size), 0)
-				for step in 4:
-					var end := point + Vector2(turn.randf_range(-9, 9), turn.randf_range(5, 13))
-					item.draw_line(point, end, Color(0.02, 0.01, 0.04, 0.9 * fade), 2.0 - step * 0.4)
-					point = end
+		var burn := marks[i + 4] == 0.0
+		var art := BURNS if burn else CRACKS
+		var pick := 2 if (size > 50.0 if burn else int(at.x) % 2 == 1) else 0
+		var spot := art[pick].size
+		# Cracks run down from the edge that was hit.
+		var place := Rect2(at - spot * Vector2(0.5, 0.5 if burn else 0.0), spot)
+		item.draw_texture_rect_region(DECALS, place, art[pick], Color(1, 1, 1, fade))
+		var heat := clampf(1.8 - age, 0.0, 1.0)
+		if heat > 0.0:
+			item.draw_texture_rect_region(DECALS, place, art[pick + 1], Color(1, 0.35 + heat * 0.65, heat, heat))
 	item.draw_set_transform(Vector2.ZERO)
 
-# A brushed ring, thinner and drier towards its end.
-func paint_crest(item: CanvasItem, at: Vector2, start: int) -> void:
-	for k in 30:
-		var t := k / 30.0
-		var from := Vector2.from_angle(start + t * 5.6) * (17.0 - t * 1.5)
-		var to := Vector2.from_angle(start + (t + 0.04) * 5.6) * (17.0 - t * 1.5)
-		item.draw_line(at + from, at + to, Color(0.72, 0.1, 0.13, 0.8 - t * 0.5), 5.0 - t * 3.2)
+# Hangs a faded crest or a pair of paper charms on bare wall, midway between two windows. About half of
+# the walls stay plain.
+func paint_crest(item: CanvasItem, ledge: Vector2, wide: float) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = int(ledge.x) * 31 + stage
+	var tiles := int(wide / WALLS_STEP)
+	var at := ledge + Vector2((random.randi() % tiles + 0.5) * WALLS_STEP, 47.0 if stage == TEMPLE else 69.0)
+	var kind := random.randi() % 6
+	if kind < 2:
+		item.draw_texture_rect_region(DECALS, Rect2(at - Vector2(12, 12), Vector2(24, 24)), CRESTS[kind], CREST)
+	elif kind == 2:
+		for k in 2:
+			item.draw_texture_rect_region(DECALS, Rect2(at + Vector2(k * 12 - 11, k * 3 - 13), TALISMANS[k].size), TALISMANS[k])
 
 func paint_hud(item: CanvasItem) -> void:
 	# Words in the scene are drawn here too, so mist and bloom never blur them.
