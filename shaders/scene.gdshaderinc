@@ -15,8 +15,16 @@ uniform float environment_mean;
 
 const vec2 SCREEN = vec2(640.0, 360.0);
 
+float luma(vec3 c) {
+	return dot(c, vec3(0.3, 0.55, 0.15));
+}
+
+// Mostly the brightness of that side of the sky and only a hint of its colour. The full colour would
+// dye everything blue or violet and hide the art's own reds and golds.
 vec3 sky_light(vec3 normal) {
-	return texture(environment, clamp(0.5 + normal.xy * vec2(0.45, 0.45), 0.06, 0.94)).rgb / environment_mean;
+	vec3 sky = texture(environment, clamp(0.5 + normal.xy * 0.45, 0.06, 0.94)).rgb / environment_mean;
+	float even = luma(sky);
+	return mix(vec3(even), sky, 0.3) * clamp(even, 0.6, 1.5) / max(even, 0.01);
 }
 
 // Bright lines of light bent by rippling water.
