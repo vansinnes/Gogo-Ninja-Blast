@@ -12,7 +12,13 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | H | Controls |
 | M / F | Sound / fullscreen |
 
-The campaign goes from Moonlit Roofs to Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
+The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
+
+Three enemies join the patrols, throwers and fliers:
+
+- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Cut the rocket in the air to set it off harmlessly.
+- **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
+- **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
 
 ## Edit or build
 
