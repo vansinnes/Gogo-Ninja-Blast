@@ -25,16 +25,7 @@ inline void Run::box(float a, float b, float w, float h, int color, float alpha)
     if (w > 0 && h > 0)
         sprite(White, a, b, w, h, 0, color, alpha);
 }
-// The font sheet only has capitals. These are the lowercase letters the DevMode button needs,
-// 5 x 7 pixels each, one row per number.
-struct Small
-{
-    char letter;
-    int rows[7];
-};
-inline constexpr Small smalls[] = {
-    {'d', {1, 1, 15, 17, 17, 17, 15}}, {'e', {0, 0, 14, 17, 31, 16, 14}}, {'f', {6, 8, 28, 8, 8, 8, 8}},
-    {'n', {0, 0, 30, 17, 17, 17, 17}}, {'o', {0, 0, 14, 17, 17, 17, 14}}, {'v', {0, 0, 17, 17, 17, 10, 4}}};
+// The font sheet only has capitals.
 inline void Run::label(const char *str, float a, float b, float size, int tint, bool center)
 {
     int n = 0;
@@ -44,14 +35,7 @@ inline void Run::label(const char *str, float a, float b, float size, int tint, 
         a -= size * (n * 6 - 1) / 2;
     for (int i = 0; i < n; ++i)
     {
-        if (str[i] >= 'a' && str[i] <= 'z')
-        {
-            for (const auto &q : smalls)
-                for (int k = 0; q.letter == str[i] && k < 35; ++k)
-                    if (q.rows[k / 5] >> (4 - k % 5) & 1)
-                        box(rounded(a + i * 6 * size) + k % 5 * size, b + k / 5 * size, size, size, tint);
-        }
-        else if (str[i] != ' ')
+        if (str[i] != ' ')
             sprite(frameOf(Alphabet, str[i] - 32, 7), rounded(a + i * 6 * size) - size, b - size, 7 * size,
                    9 * size, 0, tint);
     }
@@ -693,6 +677,34 @@ inline void Run::overlay()
         button(230, 213, mode == Dead ? "RETRY" : mode == Won ? "TITLE" : "CONTINUE");
     }
 }
+inline void Run::devPanel()
+{
+    box(0, 0, 640, 360, navy, .6f);
+    box(210, 40, 220, 264, navy, .98f);
+    box(210, 40, 220, 2, scarlet);
+    label("DEV MENU", 320, 54, 2, ivory);
+    label("GO TO LEVEL", 320, 155, 1, amber);
+    const char *switches[] = {"GOD MODE", "FLY", "MUSIC"};
+    const bool on[] = {god, fly, !quiet};
+    for (int i = 0; i < devRows; ++i)
+    {
+        const float b = devRowY(i);
+        box(devX, b, devW, devH, i == devRow ? 0x35518c : 0x141c40);
+        if (i == devRow)
+            box(devX, b, 2, devH, cyan);
+        if (i < LevelRow)
+        {
+            label(switches[i], devX + 12, b + 7, 1, ivory, false);
+            label(on[i] ? "ON" : "OFF", devX + devW - 24, b + 7, 1, on[i] ? cyan : scarlet);
+        }
+        else
+        {
+            number(i - LevelRow + 1, 1, devX + 12, b + 7, cyan);
+            label(names[i - LevelRow], devX + 28, b + 7, 1, ivory, false);
+        }
+    }
+    label("ENTER OR CLICK. ESC CLOSES.", 320, 288, 1, cyan);
+}
 inline void Run::render()
 {
     count = 0;
@@ -730,8 +742,7 @@ inline void Run::render()
         if (!i && muted)
             sprite(White, a + 5, 21, 19, 2, -.75f, scarlet);
     }
-    box(devX, devY, devW, devH, devDrag || inside(devX, devY, devW, devH) ? 0x35518c : navy, .94f);
-    box(devX, devY + devH - 1, devW, 1, dev ? cyan : 0x4672a8);
-    label(dev ? "DevMode: On" : "DevMode: Off", devX + devW / 2, devY + 5, 1, dev ? cyan : ivory);
+    if (devOpen)
+        devPanel();
 }
 } // namespace blast

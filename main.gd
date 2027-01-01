@@ -5,7 +5,8 @@ const SLASH := 8
 const PAUSE := 64
 const RUNNING := 2
 const MUTE_FLAG := 65536
-const DEV_FLAG := 131072
+const DEV_MENU := 8192
+const QUIET_FLAG := 131072
 const COMMAND_SIZE := 12
 const ART: Array[Texture2D] = [
 	preload("res://art/Sprites.png"),
@@ -65,8 +66,16 @@ func make_player(stream: AudioStream, volume := 0.0) -> AudioStreamPlayer:
 	add_child(player)
 	return player
 
+# The § key sits left of 1. Its keycode depends on the system and layout, so also check its position.
+func is_dev_key(event: InputEventKey) -> bool:
+	return event.unicode == KEY_SECTION or event.keycode == KEY_SECTION \
+		or event.physical_keycode in [KEY_SECTION, KEY_QUOTELEFT]
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and not event.echo and KEYS.has(event.keycode):
+	if event is InputEventKey and is_dev_key(event):
+		if event.pressed and not event.echo:
+			pressed |= DEV_MENU
+	elif event is InputEventKey and not event.echo and KEYS.has(event.keycode):
 		record_input(event.keycode, KEYS[event.keycode], event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		record_input(-1, SLASH, event.pressed)
@@ -108,7 +117,7 @@ func _process(delta: float) -> void:
 	if not music.playing and mode == RUNNING:
 		music.play()
 	music.stream_paused = not focused
-	music.volume_db = linear_to_db(0.38) if audible and (flags & DEV_FLAG) == 0 else -80.0
+	music.volume_db = linear_to_db(0.38) if audible and (flags & QUIET_FLAG) == 0 else -80.0
 	for i in range(effects.size()):
 		effects[i].volume_db = 0.0 if audible else -80.0
 		if audible and (flags & (1 << i)) != 0:

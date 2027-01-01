@@ -70,7 +70,8 @@ enum Key
     Restart = 512,
     Full = 1024,
     Up = 2048,
-    Down = 4096
+    Down = 4096,
+    Dev = 8192
 };
 enum Mode
 {
@@ -142,7 +143,7 @@ constexpr float glide = 1.05f, charge = .85f;
 constexpr float impactBlast = 40, cutBlast = 100;
 // Shots fly at head height, which is above the top of a crouching ninja.
 constexpr float headHeight = 34, sneakSpeed = 88;
-constexpr float devW = 86, devH = 18, flySpeed = 200;
+constexpr float flySpeed = 200;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -181,6 +182,20 @@ inline constexpr Strip Keep[] = {
     {224, 172, 78, 3, 3},  {324, 227, 260, 5}};
 inline constexpr const char *names[] = {"MOONLIT ROOFS", "MOON GATE TEMPLE", "JADE FALLS", "EMBER KEEP",
                                         "ECLIPSE SHRINE"};
+// The hidden dev menu: three switches, then one row for each stage.
+enum DevRow
+{
+    GodRow,
+    FlyRow,
+    MusicRow,
+    LevelRow
+};
+constexpr int devRows = LevelRow + int(sizeof names / sizeof *names);
+constexpr float devX = 222, devW = 196, devH = 20;
+inline float devRowY(int row)
+{
+    return row < LevelRow ? 80.f + row * 22 : 170.f + (row - LevelRow) * 22;
+}
 struct Platform
 {
     float x, y, w;
@@ -247,9 +262,9 @@ struct Run
     float daze = 0, quake = 0, quakeX = 0;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
-    // The DevMode button. A quick click toggles it, holding or dragging moves it.
-    bool dev = false, devGrab = false, devDrag = false;
-    float devX = 542, devY = 42, grabX = 0, grabY = 0, grabTime = 0;
+    // The dev menu freezes the game while it is open. Its switches stay as they are when it closes.
+    bool devOpen = false, god = false, fly = false, quiet = false;
+    int devRow = 0, safeFloor = 0;
     Quad list[2400];
     int count = 0;
     float random()
@@ -359,7 +374,7 @@ struct Run
         auto q = plats[save];
         x = q.x + (save ? 40 : 76);
         y = q.y;
-        floorId = save;
+        floorId = safeFloor = save;
         cam = bound(x - 185, 0, end - 640);
         air = face = 1;
         airDash = true;
@@ -372,47 +387,55 @@ struct Run
         aim = swingAim = 0;
         clickBlocked = (held & Cut) != 0;
     }
-    void start()
+    void start(int first = 0)
     {
         deaths = kills = score = stash = 0;
         elapsed = 0;
-        load(0);
+        load(first);
         sound(Menu);
     }
     bool inside(float a, float b, float w, float h) const
     {
         return mx >= a && mx < a + w && my >= b && my < b + h;
     }
-    void devButton()
+    void devMenu()
     {
-        if ((pressed & Cut) && inside(devX, devY, devW, devH))
-        {
-            devGrab = true;
-            devDrag = false;
-            grabX = mx - devX;
-            grabY = my - devY;
-            grabTime = time;
-            // The press belongs to the button, so it must not slash or reach a menu underneath.
-            pressed &= ~Cut;
+        const bool click = (pressed & Cut) != 0;
+        int over = -1;
+        for (int i = 0; i < devRows; ++i)
+            if (inside(devX, devRowY(i), devW, devH))
+                over = i;
+        if (over >= 0 && (click || mx != lastMx || my != lastMy))
+            devRow = over;
+        lastMx = mx;
+        lastMy = my;
+        if (click)
             clickBlocked = true;
-        }
-        if (!devGrab)
-            return;
-        if (time - grabTime > .25f || mag(mx - grabX - devX) > 4 || mag(my - grabY - devY) > 4)
-            devDrag = true;
-        if (devDrag)
+        if (pressed & (Dev | Back))
         {
-            devX = float(rounded(bound(mx - grabX, 0, 640 - devW)));
-            devY = float(rounded(bound(my - grabY, 0, 360 - devH)));
+            devOpen = false;
+            sound(Menu);
         }
-        if (!(held & Cut))
+        else if (pressed & (Up | Down))
         {
-            if (!devDrag)
+            devRow = (devRow + (pressed & Up ? devRows - 1 : 1)) % devRows;
+            sound(Menu);
+        }
+        else if ((pressed & Confirm) || (click && over >= 0))
+        {
+            if (devRow == GodRow)
+                god = !god;
+            else if (devRow == FlyRow)
+                fly = !fly;
+            else if (devRow == MusicRow)
+                quiet = !quiet;
+            else
             {
-                dev = !dev;
-                sound(Menu);
+                devOpen = false;
+                start(devRow - LevelRow);
+                return;
             }
-            devGrab = devDrag = false;
+            sound(Menu);
         }
     }
     void menu()
@@ -437,6 +460,17 @@ struct Run
                 pressed &= ~Cut;
                 clickBlocked = true;
             }
+            return;
+        }
+        if (devOpen)
+        {
+            devMenu();
+            return;
+        }
+        if (pressed & Dev)
+        {
+            devOpen = true;
+            sound(Menu);
             return;
         }
         if (mode == Title)
@@ -533,7 +567,7 @@ struct Run
     // One hit is fatal. load() brings the ninja back at the last checkpoint.
     void hurt()
     {
-        if (dev || iframe > 0 || dash > 0 || mode != Running)
+        if (god || iframe > 0 || dash > 0 || mode != Running)
             return;
         shake = high(shake, 5);
         burst(x, chest(), 26, 0xff3a46, 190);
@@ -710,7 +744,7 @@ struct Run
     void tremor(Enemy &b)
     {
         quake -= dt;
-        if (quake < quakeTime - quakeHit || floorId < 0 || daze > 0 || dev)
+        if (quake < quakeTime - quakeHit || floorId < 0 || daze > 0 || god)
             return;
         daze = stunTime;
         dash = slash = vx = buffer = swordBuffer = dashBuffer = 0;
@@ -1042,7 +1076,7 @@ struct Run
             taps = 0;
         }
         int direction = int((keys & Right) != 0) - int((keys & Left) != 0);
-        if ((taps & Jump) && !dev)
+        if ((taps & Jump) && !fly)
             buffer = .115f;
         if (taps & Dodge)
             dashBuffer = .085f;
@@ -1050,7 +1084,7 @@ struct Run
             swordBuffer = .078f;
         if (floorId >= 0)
             coy = .09f;
-        if (dev)
+        if (fly)
             airDash = true;
         if (dash <= 0)
         {
@@ -1103,14 +1137,14 @@ struct Run
         else
         {
             x += vx * dt;
-            if (dev)
+            if (fly)
                 vy = (int((keys & Down) != 0) - int((keys & (Jump | Up)) != 0)) * flySpeed;
             else
                 vy = low(575, vy + dt * 1050);
             y += vy * dt;
         }
         x = bound(x, 12, end - 12);
-        if (dev)
+        if (fly)
             y = bound(y, -40, 350);
         floorId = -1;
         for (int i = 0; i < np; ++i)
@@ -1133,6 +1167,8 @@ struct Run
                 burst(x, y, 5, 0xd1e4fe, 62);
             y = top;
             floorId = i;
+            if (q.type != 3)
+                safeFloor = i;
             vy = 0;
             air = 1;
             airDash = true;
@@ -1150,8 +1186,18 @@ struct Run
                 hurt();
             break;
         }
-        crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && !dev;
-        if (y > 404)
+        crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && !fly;
+        if (y > 404 && god)
+        {
+            // God mode survives a fall by going back to the last solid ground.
+            const auto &q = plats[floorId = safeFloor];
+            x = q.x + q.w / 2;
+            y = q.top(x);
+            vx = vy = dash = 0;
+            sound(Checkpoint);
+            burst(x, y - 22, 20, 0x75edff);
+        }
+        else if (y > 404)
             fail();
         if (stage != EclipseShrine)
         {
@@ -1211,9 +1257,14 @@ struct Run
         my = mouseY;
         if (!(held & Cut))
             clickBlocked = false;
-        Mode before = mode;
-        devButton();
+        const Mode before = mode;
+        const bool frozen = devOpen;
         menu();
+        if (frozen || devOpen)
+        {
+            queued = 0;
+            return;
+        }
         if (mode != Running || before != Running)
         {
             queued = 0;
@@ -1266,6 +1317,7 @@ struct Run
     void oniKing(const Enemy &v, float a, float b, bool warn);
     void dizzy(float a, float b);
     void overlay();
+    void devPanel();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,
                 float alpha = 1, int sheet = 0);
     void box(float a, float b, float w, float h, int color, float alpha = 1);
