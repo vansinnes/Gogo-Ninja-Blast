@@ -105,16 +105,32 @@ enum Kind
     Flyer,
     Demon
 };
+enum Stage
+{
+    Roofs,
+    MoonGate,
+    JadeFalls,
+    EmberKeep,
+    EclipseShrine
+};
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
 };
-// Extra 1 = spikes, 2 = checkpoint, 3 = floating ledge, 4 = spikes + flier.
+// Extra 1 = spikes, 2 = checkpoint, 3 = floating ledge, 4 = spikes + flier,
+// 5 = stone stairs from the previous height to y, 6 = pond pedestal. Stairs are joined with gap 0.
 inline constexpr Strip City[] = {
     {0, 268, 290, 1},     {85, 224, 142, 2},     {89, 270, 120, 1},     {92, 211, 91, 3, 3},
     {102, 173, 165, 1},   {123, 235, 194, 2, 1}, {105, 284, 140, 1},    {131, 230, 127, 0, 2},
     {86, 176, 112, 2},    {128, 239, 94, 3, 3},  {105, 281, 210, 1, 1}, {155, 202, 114, 2},
     {146, 168, 96, 3, 3}, {126, 247, 146, 1},    {104, 201, 133, 2},    {140, 264, 277, 1}};
+inline constexpr Strip Temple[] = {
+    {0, 250, 420, 1},     {0, 274, 48, 0, 5},   {0, 274, 372, 2},     {104, 240, 72, 0, 6},
+    {96, 214, 72, 0, 6},  {104, 246, 340, 1},   {0, 198, 96, 0, 5},   {0, 198, 250, 2},
+    {118, 158, 84, 3, 3}, {104, 124, 84, 0, 3}, {128, 186, 264, 1},   {0, 234, 96, 0, 5},
+    {0, 234, 250, 0, 2},  {110, 262, 72, 0, 6}, {100, 226, 72, 3, 6}, {108, 256, 320, 1, 1},
+    {0, 208, 96, 0, 5},   {0, 208, 210, 2},     {120, 168, 84, 3, 3}, {112, 200, 84, 0, 3},
+    {116, 286, 220, 2},   {0, 262, 48, 0, 5},   {0, 262, 470, 1}};
 inline constexpr Strip Falls[] = {{0, 261, 218, 1},      {113, 188, 109, 3, 3}, {151, 247, 191, 2, 1},
                                   {134, 166, 107, 1},    {149, 216, 84, 3, 3},  {128, 278, 132, 2},
                                   {113, 198, 92, 1, 3},  {275, 161, 120, 0, 2}, {152, 242, 196, 2, 4},
@@ -128,12 +144,18 @@ inline constexpr Strip Keep[] = {
     {186, 232, 92, 2},     {161, 166, 75, 1, 3}, {162, 278, 195, 2, 4}, {186, 193, 98, 0, 2},
     {290, 151, 87, 2, 3},  {317, 235, 79, 3, 3}, {147, 151, 88, 1},     {199, 264, 191, 2, 4},
     {224, 172, 78, 3, 3},  {324, 227, 260, 1}};
-inline constexpr const char *names[] = {"MOONLIT ROOFS", "JADE FALLS", "EMBER KEEP", "ECLIPSE SHRINE"};
+inline constexpr const char *names[] = {"MOONLIT ROOFS", "MOON GATE TEMPLE", "JADE FALLS", "EMBER KEEP",
+                                        "ECLIPSE SHRINE"};
 struct Platform
 {
     float x, y, w;
     int type;
     float origin = 0, timer = 0;
+    // Walkable height at px. Stairs climb from origin to y, everything else is level.
+    float top(float px) const
+    {
+        return type == 5 ? origin + (y - origin) * bound((px - x) / w, 0, 1) : y;
+    }
 };
 struct Enemy
 {
@@ -213,6 +235,11 @@ struct Run
                          b,
                          kind == Demon ? 1.7f : .8f};
     }
+    // The temple shares the roofs' tuning, so the later stages keep their original difficulty.
+    int tier() const
+    {
+        return stage > MoonGate ? stage - 1 : 0;
+    }
     void load(int num, bool retry = false)
     {
         if (!retry)
@@ -233,7 +260,7 @@ struct Run
             q.ttl = 0;
         for (auto &q : sparks)
             q.ttl = 0;
-        if (stage == 3)
+        if (stage == EclipseShrine)
         {
             plats[np++] = {0, 289, 640, 0};
             plats[np++] = {60, 195, 108, 3};
@@ -243,23 +270,34 @@ struct Run
         }
         else
         {
-            const Strip *seq = stage == 0 ? City : (stage == 1 ? Falls : Keep);
-            int n = stage == 0
-                        ? int(sizeof City / sizeof(Strip))
-                        : (stage == 1 ? int(sizeof Falls / sizeof(Strip)) : int(sizeof Keep / sizeof(Strip)));
+            constexpr const Strip *maps[] = {City, Temple, Falls, Keep};
+            constexpr int lengths[] = {
+                int(sizeof City / sizeof(Strip)), int(sizeof Temple / sizeof(Strip)),
+                int(sizeof Falls / sizeof(Strip)), int(sizeof Keep / sizeof(Strip))};
+            const Strip *seq = maps[stage];
+            int n = lengths[stage];
             end = 0;
             for (int i = 0; i < n; ++i)
             {
                 Strip v = seq[i];
                 end += v.gap;
-                plats[np++] = {end, float(v.y), float(v.width), v.extra, float(v.y)};
+                plats[np++] = {end, float(v.y), float(v.width), v.extra,
+                               float(v.extra == 5 ? seq[i - 1].y : v.y)};
                 if (i >= save)
                 {
                     if (v.enemy)
                         enemy(v.enemy, i, i == 0 ? .79f : i == n - 1 ? .37f : .68f);
                     if (v.extra == 4)
                         enemy(Flyer, i, .24f);
-                    if (i > save)
+                    if (v.extra == 5)
+                    {
+                        for (int k = 1; k <= 3; ++k)
+                        {
+                            float gx = end + v.width * k * .25f;
+                            gems[ng++] = {gx, plats[i].top(gx) - 32, false};
+                        }
+                    }
+                    else if (i > save && v.gap)
                     {
                         float top = low(plats[i - 1].y, float(v.y));
                         for (int k = 1; k <= 3; ++k)
@@ -587,7 +625,7 @@ struct Run
                     b.clock = high(.41f, b.clock);
                     if (b.x <= a || b.x >= z)
                         b.dir = b.x <= a ? 1 : -1;
-                    b.x = bound(b.x + b.dir * (43 + stage * 10) * dt, a, z);
+                    b.x = bound(b.x + b.dir * (43 + tier() * 10) * dt, a, z);
                 }
             }
             else if (b.kind == Thrower)
@@ -598,10 +636,10 @@ struct Run
                 if (b.clock <= 0 && mag(dx) < 350)
                 {
                     float t = angle(dy * -1.f, -dx);
-                    fire(b.x, b.y - 22, t, 147 + stage * 26);
-                    if (stage == 2)
+                    fire(b.x, b.y - 22, t, 147 + tier() * 26);
+                    if (stage == EmberKeep)
                         fire(b.x, b.y - 22, t + b.dir * .24f, 173);
-                    b.clock = 2.1f - stage * .22f;
+                    b.clock = 2.1f - tier() * .22f;
                 }
             }
             else
@@ -609,7 +647,7 @@ struct Run
                 b.y = b.base + sine(world * 4 + i) * 19;
                 if (mag(dx) < 210)
                 {
-                    b.x -= sign(dx) * dt * (58 + stage * 12);
+                    b.x -= sign(dx) * dt * (58 + tier() * 12);
                     b.base += bound(y - 6 - b.base, -62, 62) * dt;
                 }
             }
@@ -639,7 +677,7 @@ struct Run
     // The player and grounded enemies inherit a lift's displacement before collision checks.
     void platforms()
     {
-        if (stage != 1 && stage != 2)
+        if (stage != JadeFalls && stage != EmberKeep)
             return;
         for (int i = 0; i < np; ++i)
         {
@@ -647,7 +685,7 @@ struct Run
             if (q.type != 3)
                 continue;
             float last = q.y;
-            if (stage == 1)
+            if (stage == JadeFalls)
                 q.y = q.origin + 26 * sine(world * 2.35f + i * 2);
             else if (floorId == i || q.timer > 0)
             {
@@ -726,7 +764,8 @@ struct Run
             if (!(held & Jump) && vy < -165)
                 vy = -165;
         }
-        float last = y;
+        const float last = y, lastX = x;
+        const int lastFloor = floorId;
         if (dash > 0)
         {
             x += dashDir * dt * 625;
@@ -743,11 +782,22 @@ struct Run
         for (int i = 0; i < np; ++i)
         {
             auto q = plats[i];
-            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6 || last > q.y || y < q.y || vy < 0)
+            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6)
+                continue;
+            // Compare with the surface under the previous position so stairs can be climbed at any speed.
+            const float top = q.top(x), before = q.top(lastX);
+            const bool descending = lastFloor >= 0 && vy >= 0 && (q.type == 5 || plats[lastFloor].type == 5) &&
+                                    y < top && top - y < 6;
+            const float reach = lastFloor >= 0 && plats[lastFloor].type == 5 ? 4.f : 0.f;
+            if (!descending && (last > before + reach || y < top || (vy < 0 && q.type != 5)))
+                continue;
+            // Where stairs meet a terrace both are in reach. Stand on the higher one.
+            if (i + 1 < np && plats[i + 1].x <= q.x + q.w && x >= plats[i + 1].x &&
+                plats[i + 1].top(x) <= top)
                 continue;
             if (vy > 200)
                 burst(x, y, 5, 0xd1e4fe, 62);
-            y = q.y;
+            y = top;
             floorId = i;
             vy = 0;
             air = 1;
@@ -769,7 +819,7 @@ struct Run
         }
         if (y > 404)
             fail();
-        if (stage != 3)
+        if (stage != EclipseShrine)
         {
             float goal = bound(x - 202, 0, end - 640);
             cam += (goal - cam) * .094f;
@@ -869,6 +919,10 @@ struct Run
     }
     void render();
     void scene();
+    void templeBack();
+    void templeDecor(float offset);
+    void masonry(float a, float b, float w, float h, float offset);
+    void templeGround(const Platform &q, int i, float offset);
     void overlay();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,
                 float alpha = 1, int sheet = 0);

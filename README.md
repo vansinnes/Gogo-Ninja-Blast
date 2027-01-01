@@ -12,7 +12,7 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | H | Controls |
 | M / F | Sound / fullscreen |
 
-The campaign goes from Moonlit Roofs to Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
+The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
 ## Edit or build
 

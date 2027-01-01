@@ -1,5 +1,6 @@
 #pragma once
 #include "Run.h"
+#include "Temple.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -54,36 +55,181 @@ inline void Run::button(int a, int b, const char *str, bool active, int icon)
         sprite(icon == 1 ? Triangle : Pad, float(a + (icon == 1 ? 26 : 24)), float(b + 7));
     label(str, float(a + (icon ? 102 : 90)), float(b + 7), 2, ivory);
 }
+constexpr int templeSheet = 3;
+struct Prop
+{
+    int strip;
+    float x;
+    Tile art;
+    float scale;
+};
+// Scenery standing on the temple terraces: strip index, distance from its left edge, art and scale.
+inline constexpr Prop templeProps[] = {
+    {0, 64, temple::House, .7f},     {0, 150, temple::Torii, .62f},  {0, 330, temple::House, .7f},
+    {2, 52, temple::Maple, .75f},    {2, 20, temple::Stone, .42f},   {2, 300, temple::Stone, .42f},
+    {5, 44, temple::Gallery, .75f},  {7, 22, temple::Fox, .42f},     {7, 92, temple::Ema, .5f},
+    {7, 184, temple::Stone, .42f},   {10, 16, temple::Maple, .7f},   {12, 92, temple::Bell, .56f},
+    {15, 110, temple::Maple, .6f},   {17, 20, temple::Fox, .42f},    {17, 88, temple::Torii, .4f},
+    {20, 24, temple::House, .7f},    {20, 118, temple::Ema, .5f},    {22, 20, temple::Stone, .42f},
+    {22, 96, temple::Maple, .5f},    {22, 193, temple::Hall, .75f}};
+inline void Run::templeBack()
+{
+    const Tile sky = temple::Sky;
+    sprite(sky, -60 * cam / (end - 640), 0, 700, 360, 0, 0xffffff, 1, templeSheet);
+    // A nearer tree line scrolls faster than the sky.
+    const float shift = float(int(cam * .28f) % 612);
+    for (float a = -shift; a < 640; a += 612)
+        sprite(temple::Trees, a, 246, 612, 126, 0, 0xffffff, 1, templeSheet);
+    for (int i = 0; i < 5; ++i)
+    {
+        float a = float(int(i * 211 + 9000 - cam * .28f + world * (5 + i % 3 * 3)) % 1000) - 300;
+        sprite(Glow, a, 232.f + i % 2 * 26, 300, 64, 0, 0x4f7ef0, .32f);
+    }
+}
+inline void Run::templeDecor(float offset)
+{
+    // Pond behind the terraces. Its tile is aligned to the world so it scrolls with the stone.
+    for (float a = -float(int(offset) % 192); a < 640; a += 192)
+        sprite(temple::Water, a, 320, 192, 60, 0, 0xffffff, 1, templeSheet);
+    for (int i = 0; i < 26; ++i)
+    {
+        float a = float(int(i * 97 + 9700 - offset) % 700);
+        a = a < 0 ? a + 670 : a - 30;
+        box(a, float(325 + i * 7 % 30), float(8 + i % 4 * 5), 1, i % 3 ? 0x6fb4ff : ivory,
+            .3f + .3f * sine(world * 2.2f + i * 1.7f));
+    }
+    for (const auto &p : templeProps)
+    {
+        const float w = rounded(p.art.w * p.scale), h = rounded(p.art.h * p.scale);
+        const float a = plats[p.strip].x + p.x - offset, b = plats[p.strip].y + 2 - h;
+        if (a + w < -60 || a > 700)
+            continue;
+        sprite(p.art, a, b, w, h, 0, 0xffffff, 1, templeSheet);
+        if (p.art.y == temple::Stone.y && p.art.x == temple::Stone.x)
+            sprite(Glow, a + w / 2 - 34, b + h * .39f - 34, 68, 68, 0, amber, .42f + .05f * sine(world * 5 + p.x));
+        if (p.art.y == temple::Gallery.y && p.art.x == temple::Gallery.x)
+            for (int j = 0; j < 2; ++j)
+                sprite(Glow, a + w * (j ? .66f : .34f) - 30, b + h * .53f - 30, 60, 60, 0, amber,
+                       .38f + .05f * sine(world * 4 + j));
+        if (p.art.y == temple::Hall.y && p.art.x == temple::Hall.x)
+        {
+            sprite(Glow, a + 92, b + 104, 82, 82, 0, amber, .4f + .05f * sine(world * 5));
+            sprite(Glow, a + 210, b + 104, 82, 82, 0, amber, .4f + .05f * sine(world * 5 + 1));
+            sprite(Glow, a + 144, b + 156, 98, 80, 0, 0xff8a33, .42f + .08f * sine(world * 9));
+        }
+    }
+}
+// Fills an area with wall blocks. Blocks are aligned to the world, so neighbours always join up.
+inline void Run::masonry(float a, float b, float w, float h, float offset)
+{
+    const Tile wall = temple::Wall;
+    const int left = int(a + offset), top = int(b), right = left + int(w), bottom = top + int(h);
+    for (int yy = top; yy < bottom;)
+    {
+        const int v = yy % 120, dh = int(low(120 - v, bottom - yy));
+        for (int xx = left; xx < right;)
+        {
+            const int u = xx % 192, dw = int(low(192 - u, right - xx));
+            sprite({wall.x + u * 2, wall.y + v * 2, dw * 2, dh * 2}, xx - offset, float(yy), float(dw),
+                   float(dh), 0, 0xffffff, 1, templeSheet);
+            xx += dw;
+        }
+        yy += dh;
+    }
+}
+inline void Run::templeGround(const Platform &q, int i, float offset)
+{
+    const float a = q.x - offset, b = q.y;
+    const auto coping = [&](float from, float y, float width) {
+        for (float j = 0; j < width; j += 192)
+        {
+            Tile cap = temple::Cap;
+            const float part = low(width - j, 192);
+            cap.w = int(part) * 2;
+            sprite(cap, from + j, y, part, 15, 0, 0xffffff, 1, templeSheet);
+        }
+        box(from - 1, y + 1, 1, 13, navy);
+        box(from + width, y + 1, 1, 13, navy);
+    };
+    const auto shade = [&](float from, float y, float width) {
+        sprite(temple::Shade, from, y, width, 130, 0, 0xffffff, 1, templeSheet);
+        box(from, y + 130, width, 236 - y, 0x030518, .92f);
+    };
+    if (q.type == 3)
+    {
+        Tile beam = temple::Beam;
+        beam.w = int(q.w - 20) * 2;
+        box(a + 9, b + 13, q.w - 18, 10, navy);
+        sprite(beam, a + 10, b + 14, q.w - 20, 8, 0, 0xffffff, 1, templeSheet);
+        coping(a, b, q.w);
+    }
+    else if (q.type == 5)
+    {
+        for (float j = 0; j < q.w; j += 12)
+        {
+            const float y = float(int(q.top(q.x + j + 6)));
+            masonry(a + j, y + 8, 12, 364 - y, offset);
+            shade(a + j, y + 8, 12);
+            sprite(temple::Step, a + j, y, 12, 9, 0, 0xffffff, 1, templeSheet);
+        }
+    }
+    else
+    {
+        const float inset = q.type == 6 ? 5.f : 0.f;
+        masonry(a + inset, b + 14, q.w - 2 * inset, 366 - b, offset);
+        shade(a + inset, b + 14, q.w - 2 * inset);
+        if (i && plats[i - 1].type != 5)
+            box(a + inset - 1, b + 14, 2, 366 - b, navy);
+        if (i + 1 < np && plats[i + 1].type != 5)
+            box(a + q.w - inset - 1, b + 14, 2, 366 - b, navy);
+        coping(a, b, q.w);
+        if (q.type != 6)
+            for (float j = 60; j < q.w - 40; j += 148)
+                sprite(temple::Leaves, a + j, b - 8, 26, 13, 0, 0xffffff, 1, templeSheet);
+    }
+}
 inline void Run::scene()
 {
     float offset = rounded(cam + shake * sine(world * 196));
-    Tile bg{(stage % 2) * 836 + 3, (stage / 2) * 471 + 3, 830, 464};
-    sprite(bg, -(stage == 3 ? 0 : 60 * cam / (end - 640)), 0, stage == 3 ? 640 : 700, 360, 0, 0xffffff, 1, 2);
+    if (stage == MoonGate)
+        templeBack();
+    else
+    {
+        const int panel = stage > MoonGate ? stage - 1 : stage;
+        const bool arena = stage == EclipseShrine;
+        Tile bg{(panel % 2) * 836 + 3, (panel / 2) * 471 + 3, 830, 464};
+        sprite(bg, -(arena ? 0 : 60 * cam / (end - 640)), 0, arena ? 640 : 700, 360, 0, 0xffffff, 1, 2);
+    }
     box(0, 0, 640, 360, 0x0b0830, .13f);
     for (int i = 0; i < 42; ++i)
     {
         int a = int(i * 371 + 36000 - world * (i % 3 + 1) * 11 - cam * .4f) % 680 - 18;
         int b = int(i * 91 + world * (i % 4 + 1) * 7) % 380 - 12;
-        if (stage == 1 || i % 4)
-            box(float(a), float(b), 2, 2, stage == 1 ? cyan : amber, .5f + .45f * sine(i + time * 3));
+        if (stage == JadeFalls || i % (stage == MoonGate ? 2 : 4))
+            box(float(a), float(b), 2, 2, stage == JadeFalls ? cyan : amber, .5f + .45f * sine(i + time * 3));
         else
-            sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == 3 ? 0xea80ff : 0xffffff);
+            sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
     const int firstWorldQuad = count;
+    if (stage == MoonGate)
+        templeDecor(offset);
     for (int i = 0; i < np; ++i)
     {
         auto q = plats[i];
         float a = q.x - offset, b = q.y;
         if (a + q.w < -20 || a > 660)
             continue;
-        if (i + 1 < np && stage != 3 && plats[i + 1].x - q.x - q.w >= 270)
+        if (i + 1 < np && stage != EclipseShrine && plats[i + 1].x - q.x - q.w >= 270)
         {
             box(a + q.w + 14, b - 20, 91, 16, navy, .88f);
             label("AIR DASH  >>", a + q.w + 60, b - 16, 1, cyan);
         }
-        if (q.type == 2 || (!i && stage != 3))
+        if (q.type == 2 || (!i && stage != EclipseShrine))
         {
-            sprite(Lamp, a + 11, b - 85);
+            if (stage == MoonGate)
+                sprite(temple::Stone, a + 9, b - 77, 50, 79, 0, 0xffffff, 1, templeSheet);
+            else
+                sprite(Lamp, a + 11, b - 85);
             int light = q.type == 2 ? cyan : 0xff7733;
             sprite(Glow, a - 20, b - 107, 112, 112, 0, light, .8f);
             if (q.type == 2)
@@ -92,10 +238,13 @@ inline void Run::scene()
                 sprite(Star, a + 30, b - 57, 11, 11);
             }
         }
-        if (i == np - 1 && stage != 3)
+        if (i == np - 1 && stage != EclipseShrine)
         {
             float g = a + q.w - 126;
-            sprite(Gate, g, b - 113);
+            if (stage == MoonGate)
+                g -= 17; // centred on the hall's doorway
+            else
+                sprite(Gate, g, b - 113);
             if (!enemies[ne - 1].hp)
             {
                 sprite(Glow, g - 4, b - 104, 128, 128, 0, cyan);
@@ -107,15 +256,17 @@ inline void Run::scene()
                 label("KILL GUARD", g + 60, b - 54, 1, amber);
             }
         }
-        if (stage == 3 && !i)
+        if (stage == EclipseShrine && !i)
         {
             sprite(Lamp, 10, b - 85);
             sprite(Lamp, 590, b - 85);
         }
-        Tile tile = stage == 0 ? Roof : stage == 1 ? Moss : stage == 2 ? Fort : Shrine;
+        Tile tile = stage == Roofs ? Roof : stage == JadeFalls ? Moss : stage == EmberKeep ? Fort : Shrine;
         if (q.type == 3)
             tile.h = 35;
-        for (int j = 0; j < q.w; j += 96)
+        if (stage == MoonGate)
+            templeGround(q, i, offset);
+        for (int j = 0; stage != MoonGate && j < q.w; j += 96)
         {
             Tile part = tile;
             part.w = int(low(q.w - j, 96));
@@ -128,12 +279,12 @@ inline void Run::scene()
                     sprite(part, a + j, yy);
             }
         }
-        if (q.type == 3 && stage == 1)
+        if (q.type == 3 && stage == JadeFalls)
         {
             for (int j = 0; j < 3; ++j)
                 sprite(Glow, a + q.w * (.2f + .3f * j) - 20, b + 16, 40, 40, 0, cyan);
         }
-        if (q.type == 3 && stage == 2)
+        if (q.type == 3 && stage == EmberKeep)
         {
             box(a, b + 2, q.w, 3, scarlet);
             for (int j = 0; j < 4; ++j)
@@ -263,8 +414,8 @@ inline void Run::scene()
     box(50, 36, 81, 5, 0x243363);
     box(50, 36, 81 * (1 - high(cool, 0) / .68f), 5, cyan);
     box(248, 11, 144, 31, navy, .9f);
-    label(stage == 3 && enemies[0].hp <= bossLife / 2 ? "ONI KING / RAGE" : names[stage], 320, 17, 1, ivory);
-    if (stage == 3)
+    label(stage == EclipseShrine && enemies[0].hp <= bossLife / 2 ? "ONI KING / RAGE" : names[stage], 320, 17, 1, ivory);
+    if (stage == EclipseShrine)
     {
         box(255, 30, 130, 6, 0x451835);
         box(255, 30, 130 * enemies[0].hp / float(bossLife), 6, scarlet);
@@ -280,19 +431,25 @@ inline void Run::scene()
     number(score, 7, 504, 19);
     if (banner > 0)
     {
-        if (!save && stage > 0 && stage < 3)
+        if (!save && stage > Roofs && stage < EclipseShrine)
         {
             box(212, 92, 216, 16, navy, .91f);
-            label(stage == 1 ? "RIDE THE MOVING LEDGES" : "RED LEDGES COLLAPSE", 320, 95, 1, amber);
+            label(stage == MoonGate    ? "CROSS THE TEMPLE POND"
+                  : stage == JadeFalls ? "RIDE THE MOVING LEDGES"
+                                       : "RED LEDGES COLLAPSE", 320, 95, 1, amber);
         }
         box(212, 63, 216, 29, navy, .91f);
         label(save         ? "CHECKPOINT"
-              : stage == 3 ? "THE ONI KING"
-              : stage == 0 ? "STAGE 01"
-              : stage == 1 ? "STAGE 02"
-                           : "STAGE 03",
+              : stage == EclipseShrine ? "THE ONI KING"
+              : stage == Roofs         ? "STAGE 01"
+              : stage == MoonGate      ? "STAGE 02"
+              : stage == JadeFalls     ? "STAGE 03"
+                                       : "STAGE 04",
               320, 70, 2, save ? cyan : ivory);
     }
+    // Every stage fades in from the navy of the screen before it.
+    if (world < .4f)
+        box(0, 0, 640, 360, navy, 1 - world / .4f);
     if (mode == Running)
     {
         for (int s = -1; s <= 1; s += 2)
