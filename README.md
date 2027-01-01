@@ -69,7 +69,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/water.gdshader` | Waves and reflections on the ponds |
 | `shaders/mist.gdshader` | Mist in front of the walls |
 | `shaders/shafts.gdshader` and `add.gdshader` | Light shafts with shadows, and adding them to the picture |
-| `shaders/grass.gdshader` and `wind.gdshaderinc` | Wind in the grass, shared with the particles |
+| `shaders/grass.gdshader` and `wind.gdshaderinc` | Wind in the grass |
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
