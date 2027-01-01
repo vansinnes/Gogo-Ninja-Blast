@@ -3,6 +3,7 @@
 #include "Temple.h"
 #include "Foes.h"
 #include "Boss.h"
+#include "Hero.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -265,6 +266,109 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
     }
     if (v.stun > 0)
         dizzy(a + v.dir * 4, b - 116);
+}
+// The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
+inline void Run::ninja(float px, float py)
+{
+    const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
+    // Turns from one angle to another the short way round.
+    const auto swivel = [&](float from, float to, float t) {
+        return from + angle(sine(to - from), cosine(to - from)) * bound(t, 0, 1);
+    };
+    const bool flipping = flip > 0, moving = mag(vx) > 20;
+    const int side = flipping ? flipDir : face;
+    int pose = floorId < 0 ? (vy < 0 ? 8 : 9) : moving ? 2 + int(world * 15) % 6 : int(world * 2) % 2;
+    Tile body = frameOf(Hero, pose, 50);
+    if (crouch)
+        body = frameOf(HeroCrouch, moving ? 2 + int(world * 9) % 2 : int(world * 2) % 2, 50);
+    const float duck = crouch ? 11.f : 0.f, middle = py - 22;
+    // He leaves and ends the flips upright, and is curled up in between.
+    const float turned = flipping ? flipTurns * 2 * pi * (1 - flip / flipTime) : 0.f, spin = side * turned;
+    const bool curled = turned > .5f && turned < flipTurns * 2 * pi - .5f;
+    // A point and an angle on his body, after the flip has turned them. Both are given facing right.
+    const auto onBody = [&](float dx, float dy, float &a, float &b) {
+        a = px + side * dx * cosine(spin) - dy * sine(spin);
+        b = middle + side * dx * sine(spin) + dy * cosine(spin);
+    };
+    const auto figure = [&](float rot, int tint, float alpha) {
+        if (curled)
+            sprite(Tuck, px - 18, middle - 18, 36 * side, 36, rot, tint, alpha, heroSheet);
+        else
+            sprite(body, px - 25, middle - 24, 50 * side, 48, rot, tint, alpha);
+    };
+    if (dash > 0)
+        for (int j = 4; j > 0; --j)
+            sprite(body, px - 25 - j * dashDir * 13, py - 46, 50 * side, 48, 0, cyan, .52f - .09f * j);
+    for (int j = 2; curled && j > 0; --j)
+        figure(spin - side * j * .5f, cyan, .4f - .13f * j);
+    float a, b;
+    onBody(crouch ? -20.f : curled ? -21.f : -24.f, -6.5f + duck * 1.5f, a, b);
+    sprite(frameOf(Scarf, int(world * 14) % 4, 37), a - 18.5f, b - 9.5f, 37 * side, 19, spin);
+    figure(spin, 0xffffff, 1);
+
+    // The scabbard hangs from his belt with its mouth forward. tip is the way it points.
+    float mouthX, mouthY;
+    onBody(5, crouch ? 15.f : 3.5f, mouthX, mouthY);
+    const float slope = crouch ? .04f : .36f, tip = (side > 0 ? pi - slope : slope) + spin;
+    const float tipX = cosine(tip), tipY = sine(tip);
+    const auto scabbard = [&] {
+        sprite(Scabbard, mouthX + tipX * 21 - 21, mouthY + tipY * 21 - 3.5f, 0, 0, tip, 0xffffff, 1, heroSheet);
+    };
+    // Draws the sword from where its guard is. Only the bare part of the blade is visible.
+    const auto sword = [&](float gx, float gy, float theta, float bare, bool hand) {
+        Tile part = Sword;
+        part.w = handleLength + int(bound(bare, 0, bladeLength));
+        const float c = cosine(theta), s = sine(theta), shift = part.w * .5f - handleLength;
+        sprite(part, gx + c * shift - part.w * .5f, gy + s * shift - 6, 0, 0, theta);
+        if (hand)
+            sprite(Fist, gx - c * 10 - 4, gy - s * 10 - 4, 0, 0, theta, 0xffffff, 1, heroSheet);
+        if (bare >= bladeLength)
+            sprite(Glint, gx + c * 35 - 5, gy + s * 35 - 4, 10, 10, theta, cyan, .92f);
+    };
+    // Where the guard is once the blade has cleared the scabbard.
+    const float clearX = mouthX - tipX * bladeLength, clearY = mouthY - tipY * bladeLength;
+    const float chestY = py - 22 + duck, way = sign(float(swings % 2) - .5f);
+    const auto swingAt = [&](float t, float &gx, float &gy, float &theta) {
+        theta = swingAim + way * blend(-1, 1.05f, t);
+        gx = px + 23 * cosine(theta);
+        gy = chestY + 23 * sine(theta);
+    };
+    scabbard();
+    float gx, gy, theta;
+    if (slash > 0)
+    {
+        const float spent = slashTime - slash, out = drawTime * .55f;
+        swingAt((spent - drawTime) / (slashTime - drawTime), gx, gy, theta);
+        if (spent < out)
+        {
+            const float t = blend(.35f, 1, spent / out);
+            sword(blend(mouthX, clearX, t), blend(mouthY, clearY, t), tip, t * bladeLength, true);
+        }
+        else
+        {
+            const float t = (spent - out) / (drawTime - out);
+            sword(blend(clearX, gx, t), blend(clearY, gy, t), swivel(tip, theta, t), bladeLength, true);
+            sprite(Arc, px - 74, chestY - 74, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
+        }
+    }
+    else if (sheathed < 1)
+    {
+        // Bring the tip back to the mouth, then push the blade home.
+        const float back = .5f;
+        if (sheathed < back)
+        {
+            const float t = sheathed / back;
+            swingAt(1, gx, gy, theta);
+            sword(blend(gx, clearX, t), blend(gy, clearY, t), swivel(theta, tip, t), bladeLength, true);
+        }
+        else
+        {
+            const float t = (sheathed - back) / (1 - back);
+            sword(blend(clearX, mouthX, t), blend(clearY, mouthY, t), tip, (1 - t) * (bladeLength - 1), true);
+        }
+    }
+    else
+        sword(mouthX, mouthY, tip, 0, false);
 }
 inline void Run::scene()
 {
@@ -532,29 +636,7 @@ inline void Run::scene()
     }
     float px = rounded(x - offset), py = rounded(y);
     if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0))
-    {
-        int pose =
-            floorId < 0 ? (vy < 0 ? 8 : 9) : (mag(vx) > 20 ? 2 + int(world * 15) % 6 : int(world * 2) % 2);
-        Tile ninja = frameOf(Hero, pose, 50);
-        if (crouch)
-            ninja = frameOf(HeroCrouch, mag(vx) > 20 ? 2 + int(world * 9) % 2 : int(world * 2) % 2, 50);
-        const float duck = crouch ? 11.f : 0.f;
-        if (dash > 0)
-            for (int j = 4; j > 0; --j)
-                sprite(ninja, px - 25 - j * dashDir * 13, py - 46, 50 * face, 48, 0, cyan, .52f - .09f * j);
-        sprite(frameOf(Scarf, int(world * 14) % 4, 37), px - face * (crouch ? 20 : 24) - 18, py - 38 + duck * 1.5f, 37 * face, 19);
-        sprite(ninja, px - 25, py - 46, 50 * face, 48);
-        float t = aim;
-        if (slash > 0)
-        {
-            t = swingAim + sign(float(swings % 2) - .5f) * (1.05f - slash * 14);
-            sprite(Arc, px - 74, py - 96 + duck, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
-        }
-        float dist = slash > 0 ? 32 : 25;
-        sprite(Sword, px + dist * cosine(t) - 29, py - 28 + duck + dist * sine(t), 58, 12, t);
-        sprite(Glint, px + (dist + 26) * cosine(t) - 5, py - 27 + duck + (dist + 26) * sine(t), 10, 10, t, cyan,
-               .92f);
-    }
+        ninja(px, py);
     if (daze > 0 && mode == Running)
     {
         dizzy(px, py - 46);

@@ -186,11 +186,16 @@ func paint_lights(item: CanvasItem) -> void:
 		if tile == GLOW:
 			paint_light(item, area(i), 2.4, tint_of(commands, i), 0.85)
 		elif tile == ARC:
-			paint_light(item, area(i), 1.1, Color(0.5, 0.8, 1.0, commands[i + 5]), 0.22)
+			paint_light(item, area(i), 1.1, slash_light(i), 0.22)
 		elif ROOF.has_point(tile) and tile.y == ROOF.position.y and commands[i + 3] > 89.0:
 			for at in WINDOWS:
 				if at + 10.0 < commands[i + 2]:
 					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + 41, 48, 56), 2.2, WINDOW_LIGHT, 0.5)
+
+# The ninja's slash is white in the art's own blue. Enemies tint theirs.
+func slash_light(i: int) -> Color:
+	var tint := tint_of(commands, i)
+	return Color(0.3, 0.7, 1.0, tint.a) if int(commands[i + 10]) == 0xffffff else tint
 
 func paint_halos(item: CanvasItem) -> void:
 	for i in range(world_start * STRIDE, hud_start * STRIDE, STRIDE):
@@ -198,7 +203,7 @@ func paint_halos(item: CanvasItem) -> void:
 		if tile == GLOW:
 			paint_light(item, area(i), 1.6, tint_of(commands, i), 0.62)
 		elif tile == ARC:
-			paint_light(item, area(i), 1.1, Color(0.2, 0.6, 1.0, commands[i + 5]), 0.25)
+			paint_light(item, area(i), 1.1, slash_light(i), 0.25)
 
 func paint_light(item: CanvasItem, rect: Rect2, grow: float, tint: Color, power: float) -> void:
 	var size := rect.size * grow

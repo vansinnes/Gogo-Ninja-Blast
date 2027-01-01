@@ -20,6 +20,8 @@ Press **§** (the key left of 1) for the hidden dev menu, which pauses the game.
 - **Music**: turns only the music off.
 - **Go to level**: starts a new run at any of the five stages.
 
+Every slash draws the katana from the scabbard on the ninja's belt and puts it back afterwards. A double jump is a set of two front flips, and you can slash or dash out of it.
+
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.

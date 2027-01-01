@@ -15,6 +15,7 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Temple.png"),
 	preload("res://art/Enemies.png"),
 	preload("res://art/Boss.png"),
+	preload("res://art/Ninja.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
