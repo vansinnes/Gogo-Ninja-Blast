@@ -20,6 +20,8 @@ inline constexpr Tile Leaf = {487,119,14,12};
 inline constexpr Tile Glow = {503,119,64,64};
 inline constexpr Tile Glint = {569,119,18,18};
 inline constexpr Tile Hero = {589,119,500,48};
+// Two idle frames, then two sneaking ones.
+inline constexpr Tile HeroCrouch = {0,347,200,48};
 inline constexpr Tile Guard = {1091,119,500,48};
 inline constexpr Tile Caster = {0,185,500,48};
 inline constexpr Tile Scarf = {502,185,148,19};

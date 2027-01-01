@@ -7,6 +7,7 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | A / D or arrow keys | Move |
 | Space or W | Jump / double jump |
 | Mouse and left click | Aim and slash. Hold to chain slashes |
+| S or Down | Crouch. Move while crouched to sneak |
 | Shift | Dash |
 | P or Escape | Pause |
 | H | Controls |
@@ -14,11 +15,13 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 
 Click the **DevMode** button to switch it on or off, or hold and drag it to move it. While it is on, the ninja is invincible and can fly, and the music is silent. Hold Space, W or Up to rise and S or Down to descend.
 
+One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
+
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
 Three enemies join the patrols, throwers and fliers:
 
-- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Cut the rocket in the air to set it off harmlessly.
+- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Crouch under it or jump over it. Cutting it sets off a much wider blast that reaches you, unless you are dashing.
 - **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
 - **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
 
