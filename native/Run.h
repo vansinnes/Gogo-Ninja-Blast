@@ -125,6 +125,10 @@ inline int toughness(int kind)
     return kind == Demon ? bossLife : kind == Brute ? 6 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
 }
 constexpr float glide = 1.05f, charge = .85f;
+// A rocket cut out of the air blows up wider than the sword reaches, so cutting one is never safe.
+constexpr float impactBlast = 40, cutBlast = 100;
+// Shots fly at head height, which is above the top of a crouching ninja.
+constexpr float headHeight = 34, sneakSpeed = 88;
 constexpr float devW = 86, devH = 18, flySpeed = 200;
 struct Strip
 {
@@ -187,7 +191,7 @@ struct Shot
 };
 struct Blast
 {
-    float x, y, ttl;
+    float x, y, ttl, radius;
 };
 struct Mote
 {
@@ -217,13 +221,13 @@ struct Run
     Mote sparks[180]{};
     Jewel gems[90];
     int np = 0, ne = 0, ng = 0, shotId = 0, blastId = 0, sparkId = 0, seed = 123;
-    int hp = 5, score = 0, stash = 0, deaths = 0, kills = 0, save = 0, saveKills = 0, saveStash = 0,
+    int score = 0, stash = 0, deaths = 0, kills = 0, save = 0, saveKills = 0, saveStash = 0,
         saveScore = 0;
     float x = 0, y = 0, vx = 0, vy = 0, cam = 0, end = 0, aim = 0, swingAim = 0;
     float coy = 0, buffer = 0, swordBuffer = 0, dashBuffer = 0, slash = 0, lock = 0, dash = 0, cool = 0,
-          iframe = 0, stun = 0, shake = 0, stop = 0, banner = 0, delay = 0;
+          iframe = 0, shake = 0, stop = 0, banner = 0, delay = 0;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
-    bool airDash = true, clickBlocked = false;
+    bool airDash = true, clickBlocked = false, crouch = false;
     // The DevMode button. A quick click toggles it, holding or dragging moves it.
     bool dev = false, devGrab = false, devDrag = false;
     float devX = 542, devY = 42, grabX = 0, grabY = 0, grabTime = 0;
@@ -340,9 +344,10 @@ struct Run
         cam = bound(x - 185, 0, end - 640);
         air = face = 1;
         airDash = true;
-        hp = 5;
-        vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = iframe = stun =
-            shake = stop = delay = 0;
+        crouch = false;
+        vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = shake = stop = delay = 0;
+        // Guards can stand close to where a stage starts, so the ninja begins with a moment of safety.
+        iframe = 1.5f;
         banner = 1.65f;
         aim = swingAim = 0;
         clickBlocked = (held & Cut) != 0;
@@ -497,39 +502,39 @@ struct Run
             return;
         mode = Dead;
         deaths++;
-        delay = .27f;
+        delay = .5f;
         sound(Death);
     }
-    void hurt(float from)
+    // Middle of the ninja's body, where the sword swings from and attacks are measured to.
+    float chest() const
+    {
+        return y - (crouch ? 11 : 22);
+    }
+    // One hit is fatal. load() brings the ninja back at the last checkpoint.
+    void hurt()
     {
         if (dev || iframe > 0 || dash > 0 || mode != Running)
             return;
-        --hp;
-        iframe = 1.15f;
-        stun = .095f;
-        shake = 5;
-        vx = sign(x - from) * 95.f;
-        vy = -142;
-        floorId = -1;
-        burst(x, y - 20, 14, 0xff3a46);
+        shake = high(shake, 5);
+        burst(x, chest(), 26, 0xff3a46, 190);
+        burst(x, chest(), 12, 0x75edff, 140);
         sound(Hurt);
-        if (hp <= 0)
-            fail();
+        fail();
     }
     void fire(float a, float b, float theta, float speed, bool rocket = false)
     {
         shots[shotId++ % 100] = {a, b, cosine(theta) * speed, sine(theta) * speed, 4.f, rocket};
         sound(EnemyShot);
     }
-    void explode(float a, float b, bool harmful)
+    void explode(float a, float b, float radius)
     {
-        blasts[blastId++ % 12] = {a, b, .4f};
-        burst(a, b, 14, 0xffa52e, 190);
-        shake = high(shake, 4);
+        blasts[blastId++ % 12] = {a, b, .4f, radius};
+        burst(a, b, int(radius * .35f), 0xffa52e, 90 + radius * 2.5f);
+        shake = high(shake, radius > impactBlast ? 7 : 4);
         sound(Clash);
-        float dx = x - a, dy = y - 22 - b;
-        if (harmful && dx * dx + dy * dy < 40 * 40)
-            hurt(a);
+        float dx = x - a, dy = chest() - b;
+        if (dx * dx + dy * dy < radius * radius)
+            hurt();
     }
     bool solid(float a, float b) const
     {
@@ -576,7 +581,7 @@ struct Run
         if (b.clock <= 0)
         {
             float mouthX = b.x + b.dir * 30, mouthY = b.y - 56, reach = high(mag(x - mouthX), 40);
-            fire(mouthX, mouthY, angle(bound(y - 22 - mouthY, -reach * .8f, reach * .8f), reach * b.dir),
+            fire(mouthX, mouthY, angle(bound(y - headHeight - mouthY, -reach * .8f, reach * .8f), reach * b.dir),
                  165 + tier() * 20.f, true);
             burst(mouthX, mouthY, 9, 0xffcf4d, 110);
             b.attack = .32f;
@@ -591,7 +596,7 @@ struct Run
             b.attack -= dt;
             float ox = x - b.x, oy = y - b.y, c = cosine(b.target), s = sine(b.target), along = ox * c + oy * s;
             if (along > 0 && along < beam(b) + 8 && mag(oy * c - ox * s) < 15)
-                hurt(b.x);
+                hurt();
             if (b.attack <= 0)
                 b.clock = 2.5f - tier() * .2f;
             return;
@@ -674,7 +679,7 @@ struct Run
             b.y = b.base - 156 * 4 * u * (1 - u);
             b.dir = sign(x - b.x);
             if (mag(x - b.x) < 32 && mag(y - b.y) < 53)
-                hurt(b.x);
+                hurt();
             return;
         }
         if (b.attack > 0)
@@ -686,13 +691,13 @@ struct Run
                 if (b.x <= 40 || b.x >= 600)
                     b.attack = 0;
                 if (mag(x - b.x) < 52 && y > 224)
-                    hurt(b.x);
+                    hurt();
             }
             else if (b.pattern % 3 == 2)
             {
                 for (int k = -2; k <= 2; ++k)
                     if (mag(x - b.target - k * 136) < 23)
-                        hurt(b.target + k * 136);
+                        hurt();
             }
             if (b.attack <= 0)
             {
@@ -726,7 +731,7 @@ struct Run
             {
                 int n = rage ? 4 : 2;
                 for (int i = -n; i <= n; ++i)
-                    fire(b.x, b.y - 46, angle(y - 22 - (b.y - 46), x - b.x) + i * .245f, rage ? 218 : 178);
+                    fire(b.x, b.y - 46, angle(y - headHeight - (b.y - 46), x - b.x) + i * .245f, rage ? 218 : 178);
                 b.attack = .15f;
             }
             else if (type == 1)
@@ -751,7 +756,7 @@ struct Run
                                                              : b.kind == Brute ? 32
                                                                                : 21);
             b.flash -= dt;
-            if (b.lastHit != swings && cone(dx, cy - y + 22, b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
+            if (b.lastHit != swings && cone(dx, cy - chest(), b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
             {
                 b.lastHit = swings;
                 b.hp--;
@@ -786,7 +791,7 @@ struct Run
             {
                 boss(b);
                 if (b.vault <= 0 && mag(x - b.x) < 34 && y > 216)
-                    hurt(b.x);
+                    hurt();
                 continue;
             }
             auto q = plats[b.platform];
@@ -809,7 +814,7 @@ struct Run
                     b.attack -= dt;
                     b.x = bound(b.x + b.dir * dt * 188, a, z);
                     if (mag(dx) < 55 && dx * b.dir < 10 && mag(dy) < 35)
-                        hurt(b.x);
+                        hurt();
                     if (b.attack <= 0)
                         b.clock = .87f;
                 }
@@ -838,10 +843,10 @@ struct Run
                     b.clock = high(.5f, b.clock);
                 if (b.clock <= 0 && mag(dx) < 350)
                 {
-                    float t = angle(dy * -1.f, -dx);
-                    fire(b.x, b.y - 22, t, 147 + tier() * 26);
+                    float t = angle(-dy, -dx);
+                    fire(b.x, b.y - headHeight, t, 147 + tier() * 26);
                     if (stage == EmberKeep)
-                        fire(b.x, b.y - 22, t + b.dir * .24f, 173);
+                        fire(b.x, b.y - headHeight, t + b.dir * .24f, 173);
                     b.clock = 2.1f - tier() * .22f;
                 }
             }
@@ -854,8 +859,11 @@ struct Run
                     b.base += bound(y - 6 - b.base, -62, 62) * dt;
                 }
             }
-            if (b.flash <= 0 && mag(dx) < (b.kind == Brute ? 29 : 23) && mag(cy - y + 22) < 28)
-                hurt(b.x);
+            // Crouching gets under a flier but not past an enemy on the ground.
+            const bool under = crouch && hovers(b.kind);
+            if (b.flash <= 0 && mag(dx) < (b.kind == Brute ? 29 : 23) &&
+                mag(cy - (under ? chest() : y - 22)) < (under ? 17 : 28))
+                hurt();
         }
         for (auto &q : shots)
             if (q.ttl > 0)
@@ -863,27 +871,27 @@ struct Run
                 q.x += q.vx * dt;
                 q.y += q.vy * dt;
                 q.ttl -= dt;
-                if (cone(q.x - x, q.y - y + 22, 78))
+                if (cone(q.x - x, q.y - chest(), 78))
                 {
                     q.ttl = 0;
                     score += 25;
                     burst(q.x, q.y, 9, 0x68faff);
                     sound(Clash);
                     if (q.rocket)
-                        explode(q.x, q.y, false);
+                        explode(q.x, q.y, cutBlast);
                 }
-                else if (mag(q.x - x) < 15 && mag(q.y - y + 22) < 20 && dash <= 0)
+                else if (mag(q.x - x) < 15 && mag(q.y - chest()) < (crouch ? 11 : 20) && dash <= 0)
                 {
                     q.ttl = 0;
                     if (q.rocket)
-                        explode(q.x, q.y, true);
+                        explode(q.x, q.y, impactBlast);
                     else
-                        hurt(q.x);
+                        hurt();
                 }
                 else if (q.rocket && solid(q.x, q.y))
                 {
                     q.ttl = 0;
-                    explode(q.x, q.y, true);
+                    explode(q.x, q.y, impactBlast);
                 }
             }
     }
@@ -939,7 +947,7 @@ struct Run
             coy = .09f;
         if (dev)
             airDash = true;
-        if (stun <= 0 && dash <= 0)
+        if (dash <= 0)
         {
             if (buffer > 0 && (coy > 0 || air))
             {
@@ -974,7 +982,7 @@ struct Run
                 sound(Swipe);
             }
             if (direction)
-                vx = direction * 214.f;
+                vx = direction * (crouch ? sneakSpeed : 214.f);
             else
                 vx *= floorId >= 0 ? .38f : .77f;
             if (!(held & Jump) && vy < -165)
@@ -1013,7 +1021,7 @@ struct Run
             if (!descending && (last > before + reach || y < top || (vy < 0 && q.type != 5)))
                 continue;
             // Where stairs meet a terrace both are in reach. Stand on the higher one.
-            if (i + 1 < np && plats[i + 1].x <= q.x + q.w && x >= plats[i + 1].x &&
+            if (i + 1 < np && mag(plats[i + 1].x - q.x - q.w) < 1 && x >= plats[i + 1].x &&
                 plats[i + 1].top(x) <= top)
                 continue;
             if (vy > 200)
@@ -1029,15 +1037,15 @@ struct Run
                 saveScore = score;
                 saveStash = stash;
                 saveKills = kills;
-                hp = 5;
                 banner = 1.45f;
                 sound(Checkpoint);
                 burst(x, y - 26, 28, 0x60ffee);
             }
             if ((q.type == 1 || q.type == 4) && x > q.x + 19 && x < q.x + 78)
-                hurt(q.x + 48);
+                hurt();
             break;
         }
+        crouch = (held & Down) && floorId >= 0 && dash <= 0 && !dev;
         if (y > 404)
             fail();
         if (stage != EclipseShrine)
@@ -1056,10 +1064,7 @@ struct Run
                     if (++stash >= 8)
                     {
                         stash = 0;
-                        if (hp < 5)
-                            hp++;
-                        else
-                            score += 200;
+                        score += 200;
                     }
                 }
             }
@@ -1075,6 +1080,20 @@ struct Run
     float viewDrop() const
     {
         return high(0, 86 - y) * .84f;
+    }
+    void effects(float step)
+    {
+        shake = high(0, shake - step * 24);
+        for (auto &m : sparks)
+            if (m.ttl > 0)
+            {
+                m.ttl -= step;
+                m.x += m.vx * step;
+                m.y += m.vy * step;
+                m.vy += 380 * step;
+            }
+        for (auto &q : blasts)
+            q.ttl -= step;
     }
     void update(float seconds, int keys, int taps, float mouseX, float mouseY)
     {
@@ -1093,6 +1112,9 @@ struct Run
         if (mode != Running || before != Running)
         {
             queued = 0;
+            // Let the fatal blow play out, so it is clear what landed it.
+            if (mode == Dead)
+                effects(frame);
             return;
         }
         queued |= pressed;
@@ -1117,19 +1139,8 @@ struct Run
             dash -= dt;
             cool -= dt;
             iframe -= dt;
-            stun -= dt;
-            shake = high(0, shake - dt * 24);
-            for (auto &m : sparks)
-                if (m.ttl > 0)
-                {
-                    m.ttl -= dt;
-                    m.x += m.vx * dt;
-                    m.y += m.vy * dt;
-                    m.vy += 380 * dt;
-                }
-            for (auto &q : blasts)
-                q.ttl -= dt;
-            float dx = mx + cam - x, dy = my - y + 22 - viewDrop();
+            effects(dt);
+            float dx = mx + cam - x, dy = my - chest() - viewDrop();
             if (dx * dx + dy * dy > 4)
                 aim = angle(dy, dx);
             if (mag(dx) > 2)

@@ -461,31 +461,44 @@ inline void Run::scene()
     for (auto &q : blasts)
         if (q.ttl > 0)
         {
-            float size = q.ttl > .34f ? .6f : 1, w = BurstArt.w * size, h = BurstArt.h * size;
-            sprite(Glow, q.x - offset - 55, q.y - 55, 110, 110, 0, 0xff9a2e, low(1, q.ttl * 5));
+            const bool wide = q.radius > impactBlast;
+            float grow = q.ttl > .34f ? .6f : 1, size = grow * (wide ? 1.5f : 1), w = BurstArt.w * size,
+                  h = BurstArt.h * size, glow = wide ? q.radius * 1.35f : 55;
+            sprite(Glow, q.x - offset - glow, q.y - glow, glow * 2, glow * 2, 0, 0xff9a2e, low(1, q.ttl * 5));
+            // Smaller bursts fill the area that a cut rocket reaches.
+            for (int j = 0; wide && j < 9; ++j)
+            {
+                const float t = j * pi * 2 / 9, reach = q.radius * grow * (j % 2 ? .76f : .6f);
+                const float s = j % 2 ? .62f : .85f, bw = BurstArt.w * s, bh = BurstArt.h * s;
+                sprite(BurstArt, rounded(q.x - offset + cosine(t) * reach - bw / 2),
+                       rounded(q.y + sine(t) * reach - bh / 2), bw, bh, 0, 0xffffff, low(1, q.ttl * 7), foeSheet);
+            }
             sprite(BurstArt, rounded(q.x - offset - w / 2), rounded(q.y - h / 2), w, h, 0, 0xffffff, low(1, q.ttl * 7),
                    foeSheet);
         }
     float px = rounded(x - offset), py = rounded(y);
-    if (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0)
+    if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0))
     {
         int pose =
             floorId < 0 ? (vy < 0 ? 8 : 9) : (mag(vx) > 20 ? 2 + int(world * 15) % 6 : int(world * 2) % 2);
         Tile ninja = frameOf(Hero, pose, 50);
+        if (crouch)
+            ninja = frameOf(HeroCrouch, mag(vx) > 20 ? 2 + int(world * 9) % 2 : int(world * 2) % 2, 50);
+        const float duck = crouch ? 11.f : 0.f;
         if (dash > 0)
             for (int j = 4; j > 0; --j)
                 sprite(ninja, px - 25 - j * dashDir * 13, py - 46, 50 * face, 48, 0, cyan, .52f - .09f * j);
-        sprite(frameOf(Scarf, int(world * 14) % 4, 37), px - face * 24 - 18, py - 38, 37 * face, 19);
+        sprite(frameOf(Scarf, int(world * 14) % 4, 37), px - face * (crouch ? 20 : 24) - 18, py - 38 + duck * 1.5f, 37 * face, 19);
         sprite(ninja, px - 25, py - 46, 50 * face, 48);
         float t = aim;
         if (slash > 0)
         {
             t = swingAim + sign(float(swings % 2) - .5f) * (1.05f - slash * 14);
-            sprite(Arc, px - 74, py - 96, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
+            sprite(Arc, px - 74, py - 96 + duck, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
         }
         float dist = slash > 0 ? 32 : 25;
-        sprite(Sword, px + dist * cosine(t) - 29, py - 28 + dist * sine(t), 58, 12, t);
-        sprite(Glint, px + (dist + 26) * cosine(t) - 5, py - 27 + (dist + 26) * sine(t), 10, 10, t, cyan,
+        sprite(Sword, px + dist * cosine(t) - 29, py - 28 + duck + dist * sine(t), 58, 12, t);
+        sprite(Glint, px + (dist + 26) * cosine(t) - 5, py - 27 + duck + (dist + 26) * sine(t), 10, 10, t, cyan,
                .92f);
     }
     for (auto &q : sparks)
@@ -495,8 +508,8 @@ inline void Run::scene()
         list[i].y += viewDrop();
     // HUD
     box(12, 11, 128, 38, navy, .92f);
-    for (int i = 0; i < 5; ++i)
-        sprite(Heart, float(16 + i * 18), 14, 15, 15, 0, i < hp ? 0xffffff : 0x402c56);
+    label("FALLS", 19, 18, 1, ivory, false);
+    number(deaths, 3, 54, 18, scarlet);
     sprite(Gem, 108, 15);
     number(stash, 1, 125, 18, amber);
     label("DASH", 19, 35, 1, ivory, false);
@@ -559,17 +572,18 @@ inline void Run::overlay()
         box(125, 37, 390, 286, navy, .98f);
         box(125, 37, 390, 2, scarlet);
         label("CONTROLS", 320, 59, 3, ivory);
-        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "SHIFT", "ESC / P", "M / F"};
+        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "S / DOWN", "SHIFT", "ESC / P", "M / F"};
         const char *act[] = {"MOVE LEFT / RIGHT",     "JUMP / DOUBLE JUMP",   "AIM KATANA",
-                             "SLASH / HOLD TO CHAIN", "DASH THROUGH ATTACKS", "PAUSE",
+                             "SLASH / HOLD TO CHAIN", "CROUCH / SNEAK", "DASH THROUGH ATTACKS", "PAUSE",
                              "SOUND / FULLSCREEN"};
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < 8; ++i)
         {
-            label(keys[i], 153, 102 + i * 19, 1.5f, cyan, false);
-            label(act[i], 283, 102 + i * 19, 1.5f, ivory, false);
+            label(keys[i], 153, 97 + i * 17, 1.5f, cyan, false);
+            label(act[i], 283, 97 + i * 17, 1.5f, ivory, false);
         }
-        label("CUT SHOTS BEFORE THEY HIT. SLASH DOWN TO BOUNCE.", 320, 242, 1, amber);
-        label("8 GEMS HEAL ONE HEART. DEFEAT THE EXIT GUARD.", 320, 255, 1, amber);
+        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 238, 1, amber);
+        label("CROUCH UNDER STARS AND ROCKETS.", 320, 250, 1, amber);
+        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 262, 1, amber);
         button(230, 278, "BACK");
     }
     else if (mode == Paused)
@@ -580,7 +594,7 @@ inline void Run::overlay()
         button(230, 187, "CONTROLS", false);
         button(230, 223, "QUIT RUN", false);
     }
-    else if (mode == Dead || mode == Won || mode == Cleared)
+    else if ((mode == Dead && delay <= 0) || mode == Won || mode == Cleared)
     {
         box(0, 0, 640, 360, navy, .79f);
         label(mode == Dead  ? "FALLEN"
