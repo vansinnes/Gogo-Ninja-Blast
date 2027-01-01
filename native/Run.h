@@ -103,31 +103,44 @@ enum Kind
     Patrol = 1,
     Thrower,
     Flyer,
-    Demon
+    Demon,
+    Brute,
+    Drone,
+    Runner
 };
+inline bool hovers(int kind)
+{
+    return kind == Flyer || kind == Drone;
+}
+inline int toughness(int kind)
+{
+    return kind == Demon ? bossLife : kind == Brute ? 6 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
+}
+constexpr float glide = 1.05f, charge = .85f;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
 };
+// Enemy numbers follow Kind. Brutes need a ledge about 130 wide.
 // Extra 1 = spikes, 2 = checkpoint, 3 = floating ledge, 4 = spikes + flier.
 inline constexpr Strip City[] = {
     {0, 268, 290, 1},     {85, 224, 142, 2},     {89, 270, 120, 1},     {92, 211, 91, 3, 3},
-    {102, 173, 165, 1},   {123, 235, 194, 2, 1}, {105, 284, 140, 1},    {131, 230, 127, 0, 2},
-    {86, 176, 112, 2},    {128, 239, 94, 3, 3},  {105, 281, 210, 1, 1}, {155, 202, 114, 2},
-    {146, 168, 96, 3, 3}, {126, 247, 146, 1},    {104, 201, 133, 2},    {140, 264, 277, 1}};
+    {102, 173, 165, 7},   {123, 235, 194, 2, 1}, {105, 284, 140, 1},    {131, 230, 127, 0, 2},
+    {86, 176, 112, 2},    {128, 239, 94, 6, 3},  {105, 281, 210, 7, 1}, {155, 202, 114, 2},
+    {146, 168, 96, 3, 3}, {126, 247, 146, 5},    {104, 201, 133, 2},    {140, 264, 277, 1}};
 inline constexpr Strip Falls[] = {{0, 261, 218, 1},      {113, 188, 109, 3, 3}, {151, 247, 191, 2, 1},
-                                  {134, 166, 107, 1},    {149, 216, 84, 3, 3},  {128, 278, 132, 2},
+                                  {134, 166, 107, 7},    {149, 216, 84, 6, 3},  {128, 278, 132, 5},
                                   {113, 198, 92, 1, 3},  {275, 161, 120, 0, 2}, {152, 242, 196, 2, 4},
-                                  {165, 192, 87, 1, 3},  {182, 253, 110, 2},    {129, 169, 94, 3, 3},
-                                  {153, 218, 195, 1, 1}, {125, 275, 116, 2},    {162, 207, 90, 3, 3},
-                                  {285, 168, 105, 1},    {126, 255, 194, 2, 4}, {142, 191, 260, 1}};
+                                  {165, 192, 87, 1, 3},  {182, 253, 110, 2},    {129, 169, 94, 6, 3},
+                                  {153, 218, 195, 7, 1}, {125, 275, 116, 2},    {162, 207, 90, 3, 3},
+                                  {285, 168, 105, 1},    {126, 255, 194, 5, 4}, {142, 191, 260, 1}};
 inline constexpr Strip Keep[] = {
-    {0, 266, 205, 1},      {148, 182, 93, 2},    {178, 233, 82, 3, 3},  {133, 159, 94, 1},
-    {168, 250, 195, 2, 4}, {168, 199, 76, 1, 3}, {325, 269, 116, 2},    {147, 177, 89, 3, 3},
-    {158, 221, 122, 0, 2}, {178, 160, 91, 2},    {239, 254, 182, 1, 4}, {169, 174, 76, 3, 3},
+    {0, 266, 205, 1},      {148, 182, 93, 2},    {178, 233, 82, 6, 3},  {133, 159, 94, 7},
+    {168, 250, 195, 5, 4}, {168, 199, 76, 1, 3}, {325, 269, 116, 2},    {147, 177, 89, 3, 3},
+    {158, 221, 122, 0, 2}, {178, 160, 91, 2},    {239, 254, 182, 7, 4}, {169, 174, 76, 3, 3},
     {186, 232, 92, 2},     {161, 166, 75, 1, 3}, {162, 278, 195, 2, 4}, {186, 193, 98, 0, 2},
-    {290, 151, 87, 2, 3},  {317, 235, 79, 3, 3}, {147, 151, 88, 1},     {199, 264, 191, 2, 4},
-    {224, 172, 78, 3, 3},  {324, 227, 260, 1}};
+    {290, 151, 87, 2, 3},  {317, 235, 79, 6, 3}, {147, 151, 88, 7},     {199, 264, 191, 2, 4},
+    {224, 172, 78, 3, 3},  {324, 227, 260, 5}};
 inline constexpr const char *names[] = {"MOONLIT ROOFS", "JADE FALLS", "EMBER KEEP", "ECLIPSE SHRINE"};
 struct Platform
 {
@@ -146,6 +159,11 @@ struct Enemy
 struct Shot
 {
     float x, y, vx, vy, ttl;
+    bool rocket = false;
+};
+struct Blast
+{
+    float x, y, ttl;
 };
 struct Mote
 {
@@ -171,9 +189,10 @@ struct Run
     Platform plats[32];
     Enemy enemies[48];
     Shot shots[100]{};
+    Blast blasts[12]{};
     Mote sparks[180]{};
     Jewel gems[90];
-    int np = 0, ne = 0, ng = 0, shotId = 0, sparkId = 0, seed = 123;
+    int np = 0, ne = 0, ng = 0, shotId = 0, blastId = 0, sparkId = 0, seed = 123;
     int hp = 5, score = 0, stash = 0, deaths = 0, kills = 0, save = 0, saveKills = 0, saveStash = 0,
         saveScore = 0;
     float x = 0, y = 0, vx = 0, vy = 0, cam = 0, end = 0, aim = 0, swingAim = 0;
@@ -204,14 +223,14 @@ struct Run
     void enemy(int kind, int i, float pos)
     {
         auto q = plats[i];
-        float a = q.x + pos * q.w, b = q.y - (kind == Flyer ? 76 : 0);
+        float a = q.x + pos * q.w, b = q.y - (hovers(kind) ? 76 : 0);
         enemies[ne++] = {kind,
-                         kind == Demon ? bossLife : (kind == Patrol ? 2 : 1),
+                         toughness(kind),
                          i,
                          a,
                          b,
                          b,
-                         kind == Demon ? 1.7f : .8f};
+                         kind == Demon ? 1.7f : kind > Demon ? 1.4f : .8f};
     }
     void load(int num, bool retry = false)
     {
@@ -232,6 +251,8 @@ struct Run
         for (auto &q : shots)
             q.ttl = 0;
         for (auto &q : sparks)
+            q.ttl = 0;
+        for (auto &q : blasts)
             q.ttl = 0;
         if (stage == 3)
         {
@@ -420,10 +441,146 @@ struct Run
         if (hp <= 0)
             fail();
     }
-    void fire(float a, float b, float theta, float speed)
+    void fire(float a, float b, float theta, float speed, bool rocket = false)
     {
-        shots[shotId++ % 100] = {a, b, cosine(theta) * speed, sine(theta) * speed, 4.f};
+        shots[shotId++ % 100] = {a, b, cosine(theta) * speed, sine(theta) * speed, 4.f, rocket};
         sound(EnemyShot);
+    }
+    void explode(float a, float b, bool harmful)
+    {
+        blasts[blastId++ % 12] = {a, b, .4f};
+        burst(a, b, 14, 0xffa52e, 190);
+        shake = high(shake, 4);
+        sound(Clash);
+        float dx = x - a, dy = y - 22 - b;
+        if (harmful && dx * dx + dy * dy < 40 * 40)
+            hurt(a);
+    }
+    bool solid(float a, float b) const
+    {
+        for (int i = 0; i < np; ++i)
+        {
+            const auto &q = plats[i];
+            if (a > q.x && a < q.x + q.w && b > q.y && (q.type != 3 || b < q.y + 35))
+                return true;
+        }
+        return false;
+    }
+    // Distance a drone's laser travels from its eye before it meets a building.
+    float beam(const Enemy &b) const
+    {
+        float d = 0, c = cosine(b.target), s = sine(b.target);
+        while (d < 380 && !solid(b.x + c * d, b.y - 22 + s * d))
+            d += 5;
+        return d;
+    }
+    void brute(Enemy &b, const Platform &q, float dx, float dy)
+    {
+        float a = q.x + (q.type == 1 || q.type == 4 ? 100 : 30), z = q.x + q.w - 30;
+        b.launch = 0; // 1 while walking
+        if (b.attack > 0)
+        {
+            b.attack -= dt;
+            return;
+        }
+        bool sees = mag(dx) < 330 && mag(dy) < 150;
+        if (sees)
+            b.dir = sign(-dx);
+        else
+        {
+            b.clock = high(.6f, b.clock);
+            if (b.x <= a || b.x >= z)
+                b.dir = b.x <= a ? 1 : -1;
+        }
+        if (b.clock > .55f && (!sees || mag(dx) > 150))
+        {
+            float last = b.x;
+            b.x = bound(b.x + b.dir * (24 + stage * 5) * dt, a, z);
+            b.launch = b.x != last;
+        }
+        if (b.clock <= 0)
+        {
+            float mouthX = b.x + b.dir * 30, mouthY = b.y - 56, reach = high(mag(x - mouthX), 40);
+            fire(mouthX, mouthY, angle(bound(y - 22 - mouthY, -reach * .8f, reach * .8f), reach * b.dir),
+                 165 + stage * 20.f, true);
+            burst(mouthX, mouthY, 9, 0xffcf4d, 110);
+            b.attack = .32f;
+            b.clock = 2.5f - stage * .25f;
+        }
+    }
+    void drone(Enemy &b, const Platform &q, float dx, int i)
+    {
+        b.y = b.base + sine(world * 3 + i) * 5;
+        if (b.attack > 0)
+        {
+            b.attack -= dt;
+            float ox = x - b.x, oy = y - b.y, c = cosine(b.target), s = sine(b.target), along = ox * c + oy * s;
+            if (along > 0 && along < beam(b) + 8 && mag(oy * c - ox * s) < 15)
+                hurt(b.x);
+            if (b.attack <= 0)
+                b.clock = 2.5f - stage * .2f;
+            return;
+        }
+        if (mag(dx) > 320)
+            b.clock = high(charge + .2f, b.clock);
+        // The aim locks for the last part of the charge, which is the player's chance to move.
+        if (b.clock > .42f)
+            b.target = angle(y - b.y, -dx);
+        if (b.clock > charge)
+        {
+            b.x = bound(b.x + bound(x + sign(dx) * 115 - b.x, -1, 1) * 55 * dt, q.x - 140, q.x + q.w + 140);
+            b.base = low(b.base + bound(y - 70 - b.base, -36, 36) * dt, q.y - 50);
+            if (b.clock - dt <= charge)
+                sound(Warning);
+        }
+        if (b.clock <= 0)
+        {
+            b.attack = .3f;
+            shake = high(shake, 2);
+            sound(EnemyShot);
+        }
+    }
+    void runner(Enemy &b, float dx)
+    {
+        if (b.vault > 0)
+        {
+            b.vault = high(0, b.vault - dt);
+            float u = 1 - b.vault / glide, land = plats[b.pattern].y;
+            b.x = b.launch + (b.target - b.launch) * u;
+            b.y = b.base + (land - b.base) * u - 92 * 4 * u * (1 - u);
+            if (b.vault <= 0)
+            {
+                b.platform = b.pattern;
+                b.y = land;
+                b.clock = 1.05f - stage * .1f;
+                burst(b.x, b.y, 6, 0xd1e4fe, 62);
+            }
+            return;
+        }
+        b.dir = sign(-dx);
+        if (mag(dx) > 270)
+            b.clock = high(.5f, b.clock);
+        if (b.clock > 0)
+            return;
+        // Follow the player onto a nearby roof, but never onto a checkpoint or a falling ledge.
+        b.pattern = b.platform;
+        for (int k = 0; k < 2; ++k)
+        {
+            int to = k ? b.platform : floorId;
+            if (to < 0 || (!k && (plats[to].type == 2 || plats[to].timer > 0)))
+                continue;
+            const auto &q = plats[to];
+            float a = q.x + (q.type == 1 || q.type == 4 ? 95 : 16);
+            b.target = bound(x, a, q.x + q.w - 16);
+            b.pattern = to;
+            if (k || (mag(b.target - b.x) < 240 && mag(q.y - b.y) < 130))
+                break;
+        }
+        b.target = bound(b.target, b.x - 240, b.x + 240);
+        b.launch = b.x;
+        b.base = b.y;
+        b.vault = glide;
+        sound(Leap);
     }
     bool cone(float dx, float dy, float reach)
     {
@@ -514,9 +671,12 @@ struct Run
             auto &b = enemies[i];
             if (!b.hp || (b.kind != Demon && mag(b.x - x) > 490))
                 continue;
-            float dx = b.x - x, dy = b.y - y, cy = b.y - (b.kind == Demon ? 44 : b.kind == Flyer ? 15 : 21);
+            float dx = b.x - x, dy = b.y - y, cy = b.y - (b.kind == Demon ? 44 : b.kind == Flyer ? 15
+                                                             : b.kind == Drone ? 22
+                                                             : b.kind == Brute ? 32
+                                                                               : 21);
             b.flash -= dt;
-            if (b.lastHit != swings && cone(dx, cy - y + 22, b.kind == Demon ? 100 : 83))
+            if (b.lastHit != swings && cone(dx, cy - y + 22, b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
             {
                 b.lastHit = swings;
                 b.hp--;
@@ -556,9 +716,15 @@ struct Run
             }
             auto q = plats[b.platform];
             b.clock -= dt;
-            if (q.timer > .68f && b.kind != Flyer)
+            if (q.timer > .68f && !hovers(b.kind) && b.vault <= 0)
                 continue;
-            if (b.kind == Patrol)
+            if (b.kind == Brute)
+                brute(b, q, dx, dy);
+            else if (b.kind == Drone)
+                drone(b, q, dx, i);
+            else if (b.kind == Runner)
+                runner(b, dx);
+            else if (b.kind == Patrol)
             {
                 float a = q.x + 16, z = q.x + q.w - 16;
                 if (q.type == 1 || q.type == 4)
@@ -613,7 +779,7 @@ struct Run
                     b.base += bound(y - 6 - b.base, -62, 62) * dt;
                 }
             }
-            if (b.flash <= 0 && mag(dx) < 23 && mag(cy - y + 22) < 28)
+            if (b.flash <= 0 && mag(dx) < (b.kind == Brute ? 29 : 23) && mag(cy - y + 22) < 28)
                 hurt(b.x);
         }
         for (auto &q : shots)
@@ -628,11 +794,21 @@ struct Run
                     score += 25;
                     burst(q.x, q.y, 9, 0x68faff);
                     sound(Clash);
+                    if (q.rocket)
+                        explode(q.x, q.y, false);
                 }
                 else if (mag(q.x - x) < 15 && mag(q.y - y + 22) < 20 && dash <= 0)
                 {
                     q.ttl = 0;
-                    hurt(q.x);
+                    if (q.rocket)
+                        explode(q.x, q.y, true);
+                    else
+                        hurt(q.x);
+                }
+                else if (q.rocket && solid(q.x, q.y))
+                {
+                    q.ttl = 0;
+                    explode(q.x, q.y, true);
                 }
             }
     }
@@ -670,7 +846,8 @@ struct Run
             if (floorId == i)
                 y += q.y - last;
             for (int j = 0; j < ne; ++j)
-                if (enemies[j].platform == i && enemies[j].kind != Flyer)
+                if (enemies[j].platform == i && !hovers(enemies[j].kind) &&
+                    (enemies[j].kind != Runner || enemies[j].vault <= 0))
                     enemies[j].y = q.y;
         }
     }
@@ -855,6 +1032,8 @@ struct Run
                     m.y += m.vy * dt;
                     m.vy += 380 * dt;
                 }
+            for (auto &q : blasts)
+                q.ttl -= dt;
             float dx = mx + cam - x, dy = my - y + 22 - viewDrop();
             if (dx * dx + dy * dy > 4)
                 aim = angle(dy, dx);

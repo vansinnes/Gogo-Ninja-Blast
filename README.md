@@ -14,6 +14,12 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 
 The campaign goes from Moonlit Roofs to Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
+Three enemies join the patrols, throwers and fliers:
+
+- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Cut the rocket in the air to set it off harmlessly.
+- **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
+- **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby roof.
+
 ## Edit or build
 
 `Main.tscn` and `main.gd` handle presentation, input and sound in Godot. Stage layouts, combat tuning and rules are in `native/Run.h`. `native/Paint.h` builds sprite commands that `main.gd` draws using Godot textures. The C++ extension passes only numeric commands to the renderer.
