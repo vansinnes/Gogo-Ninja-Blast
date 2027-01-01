@@ -7,40 +7,66 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform vec3 lift;
 uniform vec3 gain;
 
+const vec3 EYE = vec3(0.3, 0.55, 0.15);
+
+// How much a colour is a light. A strong blue or red counts for less than white, so the sky does not bloom.
+float strength(vec3 c) {
+	return mix(dot(c, EYE), max(c.r, max(c.g, c.b)), 0.4);
+}
+
 // The picture is stored in 8 bits. This opens its highlights up again, so bright things are far
 // brighter than white paper while they are blurred and mapped.
 vec3 expand(vec3 c) {
-	float peak = max(c.r, max(c.g, c.b));
-	return c * (1.0 + 0.4 * pow(peak, 6.0));
+	return c * (1.0 + 0.42 * pow(strength(c), 4.0));
 }
 
-vec3 bright(vec2 uv, float level) {
+vec3 bright(vec2 uv, float level, float from) {
 	vec3 c = textureLod(screen, uv, level).rgb;
-	return expand(c) * smoothstep(0.45, 1.0, max(c.r, max(c.g, c.b)));
+	return expand(c) * smoothstep(from, from + 0.4, strength(c));
+}
+
+// Four reads hide the squares of the smallest copies of the picture.
+vec3 wide(vec2 uv, vec2 pixel, float level, float from) {
+	vec2 off = pixel * exp2(level) * 0.7;
+	return (bright(uv + off, level, from) + bright(uv - off, level, from)
+		+ bright(uv + vec2(off.x, -off.y), level, from) + bright(uv + vec2(-off.x, off.y), level, from)) * 0.25;
 }
 
 // The ACES film curve, as fitted by Krzysztof Narkowicz.
-float film(float x) {
+vec3 film(vec3 x) {
 	return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
 void fragment() {
-	vec3 color = textureLod(screen, SCREEN_UV, 0.0).rgb;
-	vec2 edge = UV - 0.5;
-	// Depth of field: the corners fall slightly out of focus.
-	if (full)
-		color = mix(color, textureLod(screen, SCREEN_UV, 1.6).rgb, smoothstep(0.3, 0.62, dot(edge, edge) * 1.3));
-	color = expand(color);
-	color += (bright(SCREEN_UV, 2.0) * 0.3 + bright(SCREEN_UV, 3.0) * 0.3
-		+ bright(SCREEN_UV, 4.0) * 0.28 + bright(SCREEN_UV, 5.0) * 0.22) * 0.3;
-	// The curve works on the brightest channel, so strong colours keep their hue instead of going white.
+	vec3 color = expand(textureLod(screen, SCREEN_UV, 0.0).rgb);
+	vec3 near = textureLod(screen, SCREEN_UV, 3.0).rgb;
+	float inside = strength(near);
+	vec3 bloom = expand(near) * smoothstep(0.5, 0.9, inside) * 0.3;
+	if (full) {
+		bloom += bright(SCREEN_UV, 2.0, 0.6) * 0.22 + wide(SCREEN_UV, SCREEN_PIXEL_SIZE, 4.0, 0.46) * 0.34
+			+ wide(SCREEN_UV, SCREEN_PIXEL_SIZE, 5.0, 0.42) * 0.3 + wide(SCREEN_UV, SCREEN_PIXEL_SIZE, 6.0, 0.4) * 0.22;
+	} else {
+		bloom += bright(SCREEN_UV, 4.5, 0.46) * 0.5;
+	}
+	// Inside a wide light the bloom would wash out its markings, so it mostly falls around it. And like
+	// an eye, the picture gets used to a bright place, so fighters stay dark and clear before the sun.
+	float used = strength(textureLod(screen, SCREEN_UV, 6.5).rgb);
+	color += bloom * 0.5 * (1.0 - 0.75 * smoothstep(0.45, 0.8, inside)) * (1.0 - 0.8 * smoothstep(0.38, 0.72, used));
+
+	// The curve works mostly on the brightest channel, so strong colours keep their hue instead of going white.
 	float peak = max(max(color.r, max(color.g, color.b)), 0.001);
-	float mapped = pow(film(pow(peak, 2.2) * 0.8), 1.0 / 2.2);
-	color *= mapped / peak;
-	color = mix(color, vec3(mapped), 0.35 * smoothstep(1.1, 2.2, peak));
-	// Shadows and highlights each lean towards the stage's own colours.
+	vec3 open = pow(color, vec3(2.2)) * 0.8;
+	vec3 mapped = pow(film(open), vec3(1.0 / 2.2));
+	float top = pow(film(vec3(pow(peak, 2.2) * 0.8)).r, 1.0 / 2.2);
+	color = mix(color * top / peak, mapped, 0.3);
+
+	// Shadows and highlights each lean towards the stage's own colours, and warm lights stay rich.
 	color = lift + color * (gain - lift);
-	color = mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 1.06);
-	color *= 1.0 - dot(edge, edge) * 0.72;
+	float warm = smoothstep(0.1, 0.5, color.r - color.b);
+	color = max(mix(vec3(dot(color, EYE)), color, 1.04 + 0.16 * warm), 0.0);
+	vec2 edge = UV - 0.5;
+	color *= 1.0 - dot(edge, edge) * 0.66;
+	// A fixed pattern, too faint to see, that keeps dark skies from showing steps.
+	color += (fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584)))) - 0.5) / 255.0;
 	COLOR = vec4(color, 1.0);
 }

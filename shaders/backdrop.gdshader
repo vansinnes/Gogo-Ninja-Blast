@@ -3,7 +3,7 @@ render_mode unshaded;
 #include "scene.gdshaderinc"
 
 // The painted scenery behind the play layer. Nearer parts scroll faster, with mist between them.
-uniform sampler2D far_art : filter_nearest;
+uniform sampler2D far_art : filter_linear;
 uniform sampler2D mid_art : filter_nearest;
 uniform sampler2D near_art : filter_nearest;
 uniform sampler2D trees_art : filter_nearest;
@@ -15,9 +15,15 @@ uniform float span;
 uniform int kind;
 uniform float falls;
 
-vec3 far_at(vec2 at, vec2 shift) {
-	vec2 uv = clamp(vec2((at.x - far_x) / span, at.y / 360.0), 0.002, 0.998);
-	return texture(far_art, far_from + uv * far_size + shift * far_pixel).rgb;
+// How wide the moon, sun or eclipse of each stage is, from its middle to its rim, in pixels of the art.
+const float DISC[5] = float[5](55.5, 69.0, 0.0, 52.0, 82.0);
+// Where water falls in the Jade Falls art: left, right, top, bottom.
+const vec4 FALLS[8] = vec4[8](vec4(338.0, 370.0, 178.0, 262.0), vec4(416.0, 449.0, 176.0, 262.0),
+	vec4(501.0, 520.0, 154.0, 276.0), vec4(504.0, 538.0, 279.0, 364.0), vec4(574.0, 712.0, 124.0, 384.0),
+	vec4(730.0, 782.0, 223.0, 332.0), vec4(306.0, 336.0, 332.0, 388.0), vec4(424.0, 460.0, 371.0, 416.0));
+
+vec2 far_place(vec2 at) {
+	return far_from + clamp(vec2((at.x - far_x) / span, at.y / 360.0), 0.003, 0.997) * far_size;
 }
 
 // Every other copy is mirrored, so the edges always meet.
@@ -38,42 +44,97 @@ float mist_at(vec2 at, float pace, float lower) {
 	return banks(at + vec2(cam * pace, lower), clock * (0.01 + pace * 0.15));
 }
 
+float brightest(vec3 c) {
+	return max(c.r, max(c.g, c.b));
+}
+
 void fragment() {
 	vec2 at = UV * SCREEN;
-	vec2 pixel = floor(at);
-	vec3 color = far_at(at, vec2(0.0));
-	// Depth of field: the focus is on the play layer, so the distance is slightly soft.
+	vec2 ray = at - sun;
+	float away = length(ray);
+	// The same ray in pixels of the art, where the disc of the sun or moon is round.
+	float reach = length(ray * far_size / far_pixel / vec2(span, 360.0));
+	float rim = DISC[kind];
+
+	// Hot air shimmers around the low sun of Ember Keep.
+	vec2 seen = at;
+	if (kind == 3)
+		seen.x += sin(floor(at.y) * 0.55 + clock * 3.0) * 0.9 * exp(-away / 90.0) * smoothstep(sun.y - 30.0, sun.y + 20.0, at.y);
+	vec2 place = far_place(seen);
+	vec3 sharp = texture(far_art, (floor(place / far_pixel) + 0.5) * far_pixel).rgb;
+	vec3 color = sharp;
+	// Clouds and hills in front of the disc are not part of it. The clouds before a moon stay dull.
+	float disc = smoothstep(rim + 1.0, rim - 1.0, reach) * (kind == 4 ? 1.0 : smoothstep(0.66, 0.75, sharp.g));
+	float veil = 1.0 - max(disc, kind < 2 ? 0.85 * smoothstep(rim - 1.0, rim - 4.0, reach) : 0.0);
+	// Depth of field: the focus is on the play layer, so the distance is softly blurred in a round spot.
 	if (full) {
-		vec3 soft = far_at(at, vec2(1.6, 0.6)) + far_at(at, vec2(-1.6, -0.6)) + far_at(at, vec2(0.6, -1.6))
-			+ far_at(at, vec2(-0.6, 1.6)) + far_at(at, vec2(2.6, -2.6)) + far_at(at, vec2(-2.6, 2.6));
-		color = mix(color, soft / 6.0, 0.72);
+		vec2 a = vec2(1.3, 0.0) * far_pixel.x, b = vec2(0.0, 1.3) * far_pixel.y;
+		vec2 c = vec2(1.9, 1.9) * far_pixel, d = vec2(1.9, -1.9) * far_pixel;
+		vec3 ring_a = texture(far_art, place + c).rgb, ring_b = texture(far_art, place - c).rgb;
+		vec3 ring_c = texture(far_art, place + d).rgb, ring_d = texture(far_art, place - d).rgb;
+		vec3 soft = (sharp + texture(far_art, place + a).rgb + texture(far_art, place - a).rgb + texture(far_art, place + b).rgb
+			+ texture(far_art, place - b).rgb + ring_a + ring_b + ring_c + ring_d) / 9.0;
+		color = mix(sharp, soft, 0.8 - 0.55 * disc);
+		// A small bright point in a dark sky is a star. It stays sharp, and twinkles.
+		if (kind < 2 && at.y < 170.0) {
+			float around = max(max(brightest(ring_a), brightest(ring_b)), max(brightest(ring_c), brightest(ring_d)));
+			float star = smoothstep(0.1, 0.3, brightest(sharp) - around) * smoothstep(0.62, 0.5, around)
+				* step(sharp.r, sharp.b) * step(rim + 12.0, reach);
+			color = mix(color, sharp * (1.15 + 0.5 * sin(clock * 2.0 + hash(floor(place / far_pixel / 5.0)) * 40.0)), star);
+		}
 	}
 
-	vec2 ray = pixel - sun;
-	float away = length(ray);
-	float peak = max(color.r, max(color.g, color.b));
-	float dull = min(color.r, min(color.g, color.b));
-	// Stars twinkle.
-	if (kind < 2 && at.y < 180.0 && color.r > 0.4 && away > 70.0)
-		color *= 0.7 + 0.5 * sin(clock * 2.0 + hash(floor(at / 3.0)) * 40.0);
-	// Falling water runs down the cliffs.
+	// Falling water runs down the cliffs in thin bright threads.
 	if (falls > 0.0) {
-		float wet = smoothstep(0.55, 0.85, dull) * smoothstep(80.0, 130.0, at.y) * step(150.0, at.x - far_x);
-		float run = noise(vec2(floor((at.x - far_x) * 0.5) * 0.9, floor(at.y * 0.5) * 0.11 - clock * 5.0));
-		color += vec3(0.75, 0.95, 0.9) * wet * (run - 0.42) * 0.75;
+		vec2 spot = floor((place - far_from) / far_pixel);
+		float wet = 0.0;
+		for (int i = 0; i < 8; i++) {
+			vec4 fall = FALLS[i];
+			wet = max(wet, step(fall.x, spot.x) * step(spot.x, fall.y) * step(fall.z, spot.y) * smoothstep(fall.w, fall.w - 26.0, spot.y));
+		}
+		wet *= smoothstep(0.28, 0.55, sharp.r);
+		float thread = floor(spot.x / 3.0);
+		float pace = 2.6 + hash(vec2(thread, 3.0));
+		float run = noise(vec2(thread * 7.0, spot.y * 0.03 - clock * pace)) * 0.65
+			+ noise(vec2(spot.x * 5.0 + 90.0, spot.y * 0.07 - clock * pace * 2.3)) * 0.35;
+		vec3 water = sharp * mix(vec3(0.42, 0.74, 0.74), vec3(1.0, 1.06, 1.06), smoothstep(0.2, 0.75, run));
+		color = mix(color, water, wet * falls);
 	}
+	if (kind < 3)
+		color = windows(color, at - vec2(far_x, 0.0));
+
+	float peak = brightest(color);
+	float dull = min(color.r, min(color.g, color.b));
+	// Moonlit blue is greyer than paint, which leaves the strong colours to the play layer.
+	float blue = max(0.0, color.b - max(color.r, color.g));
+	color += blue * vec3(0.16, 0.1, -0.2);
 	// Subsurface scattering: light shines through leaves and clouds that stand before it.
 	float leafy = smoothstep(0.22, 0.6, peak - dull) * smoothstep(0.25, 0.6, peak);
-	color += color * glow * leafy * exp(-away / 130.0) * 0.8;
+	color += color * glow * leafy * exp(-away / 130.0) * (kind == 3 ? 0.3 : 0.8) * veil;
 
-	// A wide halo, and faint shafts that turn slowly.
-	float turn = atan(ray.y, ray.x);
-	float rays = noise(vec2(turn * 7.0 + clock * 0.05, 1.0)) * noise(vec2(turn * 15.0 - clock * 0.08, 5.0));
-	color += glow * exp(-away / 70.0) * 0.26;
-	color += glow * rays * smoothstep(40.0, 90.0, away) * exp(-away / 230.0) * 0.5;
+	// A halo that hugs the disc, and faint beams that turn slowly.
+	float outside = max(reach - rim, 0.0);
+	float fan = beams(ray, clock * 0.05);
+	color += glow * (exp(-outside / 26.0) * 0.3 + exp(-outside / 90.0) * 0.14) * veil;
+	color += glow * smoothstep(0.45, 0.85, fan) * veil * exp(-outside / 200.0) * 0.34;
+	if (kind == 4) {
+		// The corona of the eclipse: a white-hot rim, and tongues of fire that lick outwards.
+		vec2 toward = ray / max(away, 0.001);
+		float tongue = noise(toward * 7.0 + vec2(0.0, clock * 0.35) - toward * outside * 0.03) * 0.6
+			+ noise(toward * 17.0 - toward * (clock * 0.9 + outside * 0.05) + 30.0) * 0.4;
+		float flame = exp(-outside / (10.0 + 70.0 * tongue * tongue)) * (1.0 - disc);
+		color += vec3(1.0, 0.22, 0.42) * flame * (0.25 + 1.1 * tongue);
+		color += vec3(1.0, 0.72, 0.7) * exp(-abs(reach - rim) / 3.2) * (0.55 + 0.5 * tongue);
+	} else {
+		// The moon and the sun are balls: their edge turns away. Their markings stand out a little more.
+		float ball = reach / max(rim, 1.0);
+		vec3 face = ((color - 0.8) * 1.15 + 0.84) * vec3(0.93, 1.0, 1.04);
+		face *= 1.03 - 0.1 * ball * ball * ball;
+		color = mix(color, kind == 3 ? vec3(1.0, 0.97, 0.66 - 0.3 * ball) * (0.3 + 0.75 * sharp.g) : face, disc);
+	}
 
 	float low = smoothstep(205.0, 310.0, at.y);
-	color = mix(color, haze, low * (0.12 + 0.55 * mist_at(at, 0.05, 0.0)));
+	color = mix(color, haze, low * (0.1 + 0.6 * smoothstep(0.2, 0.8, mist_at(at, 0.05, 0.0))));
 	if (kind == 0) {
 		vec4 mid = strip(mid_art, at + vec2(cam * 0.07, 0.0));
 		color = mix(color, mix(windows(mid.rgb, at + vec2(floor(cam * 0.07), 0.0)), haze * 0.75, 0.22), mid.a);
@@ -90,7 +151,8 @@ void fragment() {
 		color = mix(color, tree.rgb * 1.1, tree.a);
 		color = mix(color, haze, smoothstep(290.0, 340.0, at.y) * mist_at(at, 0.3, 9.0) * 0.8);
 	}
-	// Keeps the whole backdrop quieter than the play layer.
+	// Keeps the whole backdrop quieter than the play layer, except for its light.
 	color = mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.9);
-	COLOR = vec4(color * mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y)), 1.0);
+	float quiet = mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y));
+	COLOR = vec4(color * mix(quiet, 1.0, exp(-outside / 18.0) * step(1.0, rim)), 1.0);
 }
