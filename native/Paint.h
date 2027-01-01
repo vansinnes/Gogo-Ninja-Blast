@@ -1,6 +1,7 @@
 #pragma once
 #include "Run.h"
 #include "Temple.h"
+#include "Foes.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -346,6 +347,51 @@ inline void Run::scene()
             sprite(frameOf(Wisp, int(world * 11) % 3, 48), a - 24, b - 34);
             warn = false;
         }
+        else if (k == Brute)
+        {
+            warn = v.clock <= .5f && v.attack <= 0;
+            int pose = v.attack > 0 ? 9 : warn ? 8 : v.launch > 0 ? 2 + int(world * 7) % 6 : int(world * 2) % 2;
+            sprite(frameOf(BruteArt, pose, BruteArt.w), a - (v.dir > 0 ? 42 : 36), b - 71,
+                   float(BruteArt.w * v.dir), 0, 0, 0xffffff, 1, foeSheet);
+            if (v.attack > .18f)
+                sprite(Glow, a + v.dir * 32 - 30, b - 86, 60, 60, 0, amber);
+        }
+        else if (k == Drone)
+        {
+            bool charging = v.clock <= charge || v.attack > 0;
+            warn = false;
+            if (charging)
+            {
+                float reach = beam(v), c = cosine(v.target), s = sine(v.target), eyeX = v.x - offset, eyeY = v.y - 22;
+                if (v.attack > 0)
+                {
+                    float mid = reach / 2, thick = v.attack > .24f || v.attack < .06f ? 5.f : 9.f;
+                    sprite(White, eyeX + c * mid - mid, eyeY + s * mid - thick, reach, thick * 2, v.target, 0xb012ff,
+                           .32f);
+                    sprite(White, eyeX + c * mid - mid, eyeY + s * mid - thick / 2, reach, thick, v.target, 0xff18c8);
+                    sprite(White, eyeX + c * mid - mid, eyeY + s * mid - 1.5f, reach, 3, v.target, ivory);
+                    float tipX = eyeX + c * reach, tipY = eyeY + s * reach;
+                    sprite(Glow, tipX - 32, tipY - 32, 64, 64, 0, 0xff18c8);
+                    sprite(ImpactArt, tipX - ImpactArt.w * .5f, tipY - ImpactArt.h * .5f, 0, 0, v.target, 0xffffff, 1,
+                           foeSheet);
+                }
+                else
+                    for (float d = 26; d < reach; d += 14)
+                        sprite(White, eyeX + c * d - 4, eyeY + s * d - 1, 8, 2, v.target,
+                               v.clock <= .42f ? 0xff4fd8 : 0xa066ff, v.clock <= .42f ? 1.f : .7f);
+                sprite(Glow, eyeX - 34, eyeY - 34, 68, 68, 0, 0xff3fd0);
+            }
+            int flap = int(world * 9) % 4;
+            sprite(frameOf(DroneArt, charging ? 3 + int(world * 14) % 2 : flap == 3 ? 1 : flap, DroneArt.w), a - 34,
+                   b - 43, 0, 0, 0, 0xffffff, 1, foeSheet);
+        }
+        else if (k == Runner)
+        {
+            warn = v.clock <= .35f && v.vault <= 0;
+            int pose = v.vault > glide * .78f ? 2 : v.vault > 0 ? 3 + int(world * 8) % 2 : warn ? 1 : 0;
+            sprite(frameOf(RunnerArt, pose, RunnerArt.w), a - RunnerArt.w * .5f, b - 69,
+                   float(RunnerArt.w * -v.dir), 0, 0, 0xffffff, 1, foeSheet);
+        }
         else
         {
             int pose = k == Thrower || warn ? int(world * 3) % 2 : 2 + int(world * 9) % 6;
@@ -362,20 +408,46 @@ inline void Run::scene()
         }
         if (warn)
         {
-            float yy = b - (k == Demon ? 114 : 69);
+            float yy = b - (k == Demon ? 114 : k == Brute ? 90 : k == Runner ? 84 : 69);
             box(a - 7, yy - 3, 15, 20, navy);
             label("!", a, yy, 2, amber);
         }
         if (v.flash > 0)
             sprite(Glint, a - 26, b - 46, 52, 52, world * 9);
+        if (k > Demon && v.hp < toughness(k))
+            for (int j = 0, n = toughness(k); j < n; ++j)
+                box(a - n * 4 + j * 8, b + (hovers(k) ? 4 : 3), 7, 2, j < v.hp ? scarlet : navy);
     }
     for (auto q : shots)
-        if (q.ttl > 0)
+        if (q.ttl > 0 && q.rocket)
+        {
+            float a = q.x - offset, b = q.y, flight = 4 - q.ttl;
+            for (int j = 3; j > 0; --j)
+            {
+                float behind = flight - j * .09f - .12f, size = 7.f + j * 2;
+                if (behind > 0)
+                    sprite(PuffArt, a - q.vx * (flight - behind) - size / 2,
+                           b - q.vy * (flight - behind) - size / 2 + 2 * sine(behind * 23 + j), size, size, 0, 0xffffff,
+                           .85f - j * .18f, foeSheet);
+            }
+            sprite(Glow, a - 30, b - 30, 60, 60, 0, 0xff7a2a);
+            sprite(frameOf(RocketArt, int(world * 16) % 2, RocketArt.w), a - RocketArt.w * .5f, b - RocketArt.h * .5f,
+                   0, 0, angle(q.vy, q.vx), 0xffffff, 1, foeSheet);
+        }
+        else if (q.ttl > 0)
         {
             float a = q.x - offset, b = q.y;
             sprite(Glow, a - 21, b - 21, 42, 42, 0, scarlet);
             sprite(Star, a - 9, b - 9, 18, 18, world * 11, 0xff663f);
             box(a - 2, b - 2, 4, 4, ivory);
+        }
+    for (auto &q : blasts)
+        if (q.ttl > 0)
+        {
+            float size = q.ttl > .34f ? .6f : 1, w = BurstArt.w * size, h = BurstArt.h * size;
+            sprite(Glow, q.x - offset - 55, q.y - 55, 110, 110, 0, 0xff9a2e, low(1, q.ttl * 5));
+            sprite(BurstArt, rounded(q.x - offset - w / 2), rounded(q.y - h / 2), w, h, 0, 0xffffff, low(1, q.ttl * 7),
+                   foeSheet);
         }
     float px = rounded(x - offset), py = rounded(y);
     if (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0)
