@@ -46,7 +46,7 @@ After the volley and the pillars he leaps across the arena. Be in the air when h
 
 Three enemies join the patrols, throwers and fliers:
 
-- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact. Crouch under it or jump over it. Cutting it sets off a much wider blast that reaches you, unless you are dashing.
+- **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact, with a wide blast if it hits you. Crouch under it or jump over it. Cutting it sets off a much wider blast that reaches you, unless you are dashing.
 - **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
 - **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
 
