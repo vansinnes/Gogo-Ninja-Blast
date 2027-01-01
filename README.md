@@ -45,6 +45,8 @@ Three enemies join the patrols, throwers and fliers:
 
 `Main.tscn` and `main.gd` handle presentation, input and sound in Godot. Stage layouts, combat tuning and rules are in `native/Run.h`. `native/Paint.h` builds sprite commands that `main.gd` draws using Godot textures. The C++ extension passes only numeric commands to the renderer.
 
+`stage_view.gd` and `shaders/` draw Moonlit Roofs in layers: a parallax backdrop with mist, lit sprites, glows, bloom and then the HUD. The backdrop layers are `art/RoofsFar.png`, `RoofsMid.png` and `RoofsNear.png`. The other stages and the title screen are drawn directly by `main.gd`.
+
 The bundled libraries let you open and run the project without compiling. After making C++ changes, close Godot, extract `native/godot-cpp-source.zip` inside `native` to create the `native/godot-cpp` folder (or set `GODOT_CPP` to a godot-cpp 4.5 checkout), then run one of these commands from `native` with SCons and the matching C++ toolchain installed.
 
 - Windows x64 with Visual Studio Build Tools — `scons platform=windows target=template_release arch=x86_64`
