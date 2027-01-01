@@ -7,10 +7,14 @@ uniform sampler2D light : filter_linear;
 
 void fragment() {
 	vec2 at = UV * SCREEN;
+	// Two sheets of mist at different depths slide past each other.
 	float bank = banks(at + vec2(cam * 1.1, 0.0), clock * 0.06);
-	float rise = smoothstep(300.0, 372.0, at.y + bank * 34.0 - 14.0);
-	// Lanterns and windows colour the mist around them.
-	vec3 shine = texture(light, UV).rgb;
-	float thick = water_line > 0.0 ? 0.25 : 0.55;
-	COLOR = vec4(haze * 0.78 * (0.5 + 0.7 * bank) + shine * 0.75, rise * thick);
+	if (full)
+		bank = mix(bank, banks(at * vec2(1.5, 1.3) + vec2(cam * 1.9, 60.0), clock * -0.09), 0.45);
+	bank = smoothstep(0.15, 0.8, bank);
+	float rise = smoothstep(298.0, 374.0, at.y + bank * 40.0 - 16.0);
+	// The sun or moon lights the mist below it, and lanterns and windows colour it around them.
+	vec3 shine = texture(light, UV).rgb * 0.75 + glow * 0.16 * bank * exp(-abs(at.x - sun.x) / 170.0);
+	float thick = water_line > 0.0 ? 0.25 : 0.58;
+	COLOR = vec4(haze * (0.35 + 0.6 * bank) + shine, rise * thick);
 }
