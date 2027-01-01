@@ -69,10 +69,12 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/water.gdshader` | Waves and reflections on the ponds |
 | `shaders/mist.gdshader` | Mist in front of the walls |
 | `shaders/shafts.gdshader` and `add.gdshader` | Light shafts with shadows, and adding them to the picture |
-| `shaders/grass.gdshader` | Wind in the grass |
-| `shaders/finish.gdshader` | Bloom, soft corners, tone mapping and colour grading |
+| `shaders/grass.gdshader` and `wind.gdshaderinc` | Wind in the grass, shared with the particles |
+| `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
+| `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
 | `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
+| `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
 
 The bundled libraries let you open and run the project without compiling. After making C++ changes, close Godot, extract `native/godot-cpp-source.zip` inside `native` to create the `native/godot-cpp` folder (or set `GODOT_CPP` to a godot-cpp 4.5 checkout), then run one of these commands from `native` with SCons and the matching C++ toolchain installed.
 
