@@ -12,6 +12,8 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | H | Controls |
 | M / F | Sound / fullscreen |
 
+Click the **DevMode** button to switch it on or off, or hold and drag it to move it. While it is on, the ninja is invincible and can fly, and the music is silent. Hold Space, W or Up to rise and S or Down to descend.
+
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
 Three enemies join the patrols, throwers and fliers:

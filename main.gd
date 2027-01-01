@@ -5,6 +5,7 @@ const SLASH := 8
 const PAUSE := 64
 const RUNNING := 2
 const MUTE_FLAG := 65536
+const DEV_FLAG := 131072
 const COMMAND_SIZE := 12
 const ART: Array[Texture2D] = [
 	preload("res://art/Sprites.png"),
@@ -22,7 +23,7 @@ const KEYS := {
 	KEY_P: PAUSE, KEY_ESCAPE: PAUSE,
 	KEY_M: 128, KEY_H: 256, KEY_R: 512,
 	KEY_F: 1024, KEY_F11: 1024,
-	KEY_DOWN: 4096,
+	KEY_DOWN: 4096, KEY_S: 4096,
 }
 
 var canvas
@@ -106,7 +107,7 @@ func _process(delta: float) -> void:
 	if not music.playing and mode == RUNNING:
 		music.play()
 	music.stream_paused = not focused
-	music.volume_db = linear_to_db(0.38) if audible else -80.0
+	music.volume_db = linear_to_db(0.38) if audible and (flags & DEV_FLAG) == 0 else -80.0
 	for i in range(effects.size()):
 		effects[i].volume_db = 0.0 if audible else -80.0
 		if audible and (flags & (1 << i)) != 0:

@@ -125,6 +125,7 @@ inline int toughness(int kind)
     return kind == Demon ? bossLife : kind == Brute ? 6 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
 }
 constexpr float glide = 1.05f, charge = .85f;
+constexpr float devW = 86, devH = 18, flySpeed = 200;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -223,6 +224,9 @@ struct Run
           iframe = 0, stun = 0, shake = 0, stop = 0, banner = 0, delay = 0;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false;
+    // The DevMode button. A quick click toggles it, holding or dragging moves it.
+    bool dev = false, devGrab = false, devDrag = false;
+    float devX = 542, devY = 42, grabX = 0, grabY = 0, grabTime = 0;
     Quad list[2400];
     int count = 0;
     float random()
@@ -354,6 +358,38 @@ struct Run
     {
         return mx >= a && mx < a + w && my >= b && my < b + h;
     }
+    void devButton()
+    {
+        if ((pressed & Cut) && inside(devX, devY, devW, devH))
+        {
+            devGrab = true;
+            devDrag = false;
+            grabX = mx - devX;
+            grabY = my - devY;
+            grabTime = time;
+            // The press belongs to the button, so it must not slash or reach a menu underneath.
+            pressed &= ~Cut;
+            clickBlocked = true;
+        }
+        if (!devGrab)
+            return;
+        if (time - grabTime > .25f || mag(mx - grabX - devX) > 4 || mag(my - grabY - devY) > 4)
+            devDrag = true;
+        if (devDrag)
+        {
+            devX = float(rounded(bound(mx - grabX, 0, 640 - devW)));
+            devY = float(rounded(bound(my - grabY, 0, 360 - devH)));
+        }
+        if (!(held & Cut))
+        {
+            if (!devDrag)
+            {
+                dev = !dev;
+                sound(Menu);
+            }
+            devGrab = devDrag = false;
+        }
+    }
     void menu()
     {
         bool click = (pressed & Cut) != 0, ok = (pressed & Confirm) != 0;
@@ -466,7 +502,7 @@ struct Run
     }
     void hurt(float from)
     {
-        if (iframe > 0 || dash > 0 || mode != Running)
+        if (dev || iframe > 0 || dash > 0 || mode != Running)
             return;
         --hp;
         iframe = 1.15f;
@@ -893,7 +929,7 @@ struct Run
     void move(int taps)
     {
         int direction = int((held & Right) != 0) - int((held & Left) != 0);
-        if (taps & Jump)
+        if ((taps & Jump) && !dev)
             buffer = .115f;
         if (taps & Dodge)
             dashBuffer = .085f;
@@ -901,6 +937,8 @@ struct Run
             swordBuffer = .078f;
         if (floorId >= 0)
             coy = .09f;
+        if (dev)
+            airDash = true;
         if (stun <= 0 && dash <= 0)
         {
             if (buffer > 0 && (coy > 0 || air))
@@ -952,10 +990,15 @@ struct Run
         else
         {
             x += vx * dt;
-            vy = low(575, vy + dt * 1050);
+            if (dev)
+                vy = (int((held & Down) != 0) - int((held & (Jump | Up)) != 0)) * flySpeed;
+            else
+                vy = low(575, vy + dt * 1050);
             y += vy * dt;
         }
         x = bound(x, 12, end - 12);
+        if (dev)
+            y = bound(y, -40, 350);
         floorId = -1;
         for (int i = 0; i < np; ++i)
         {
@@ -1045,6 +1088,7 @@ struct Run
         if (!(held & Cut))
             clickBlocked = false;
         Mode before = mode;
+        devButton();
         menu();
         if (mode != Running || before != Running)
         {
