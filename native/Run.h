@@ -547,7 +547,7 @@ struct Run
             b.vault = high(0, b.vault - dt);
             float u = 1 - b.vault / glide, land = plats[b.pattern].y;
             b.x = b.launch + (b.target - b.launch) * u;
-            b.y = b.base + (land - b.base) * u - 92 * 4 * u * (1 - u);
+            b.y = b.base + (land - b.base) * u - 70 * 4 * u * (1 - u);
             if (b.vault <= 0)
             {
                 b.platform = b.pattern;
