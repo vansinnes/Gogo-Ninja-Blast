@@ -42,7 +42,7 @@ const LOOKS: Array[Dictionary] = [
 	}, {
 		"region": Rect2(839, 3, 830, 464), "sheet": 2, "span": 700.0, "sun": Vector2(0.33, -0.1),
 		"glow": Color(0.7, 1.0, 0.72), "haze": Color(0.2, 0.52, 0.46), "ambient": Color(0.84, 0.95, 0.9),
-		"shaft": 0.55, "water": 338.0, "falls": 1.0, "window": Color(0.45, 1.0, 0.6),
+		"shaft": 0.55, "water": 332.0, "falls": 1.0, "window": Color(0.45, 1.0, 0.6),
 		"lift": Color(0.0, 0.012, 0.01), "gain": Color(1.0, 1.02, 0.98),
 		"grass": Color(0.3, 0.68, 0.34), "density": 1.0,
 		"mote": Color(0.55, 0.9, 0.5), "spark": Color(0.5, 1.0, 0.95), "wind": Vector2(-12, 12),

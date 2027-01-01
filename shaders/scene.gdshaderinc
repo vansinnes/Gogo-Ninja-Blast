@@ -19,14 +19,15 @@ vec3 sky_light(vec3 normal) {
 	return texture(environment, clamp(0.5 + normal.xy * vec2(0.45, 0.45), 0.06, 0.94)).rgb / environment_mean;
 }
 
-// Bright lines of light bent by rippling water.
+// Light bent by rippling water, as a soft net. Each step turns and shrinks a lattice of dots, and the
+// light gathers on the lines that are far from every dot.
 float caustics(vec2 p, float t) {
-	p *= 0.07;
-	float sum = 0.0;
-	vec2 q = p;
+	const mat3 TURN = mat3(vec3(-2.0, 3.0, 1.0), vec3(-1.0, -2.0, 2.0), vec3(2.0, 1.0, 2.0));
+	vec3 q = vec3(p * 0.024, t * 0.2);
+	float gap = 1.0;
 	for (int i = 0; i < 3; i++) {
-		q = p + vec2(cos(t - q.x) + sin(t + q.y * 1.3), sin(t - q.y) + cos(t * 0.8 + q.x * 1.2));
-		sum += 1.0 / (0.12 + 3.0 * abs(sin(q.x * 1.3) * cos(q.y * 1.1)));
+		q = TURN * q * (0.5 - 0.1 * float(i));
+		gap = min(gap, length(0.5 - fract(q)));
 	}
-	return clamp(pow(sum / 9.0, 2.0), 0.0, 1.6);
+	return min(pow(gap, 5.0) * 22.0, 1.6);
 }
