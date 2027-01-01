@@ -144,6 +144,11 @@ constexpr float impactBlast = 40, cutBlast = 100;
 // Shots fly at head height, which is above the top of a crouching ninja.
 constexpr float headHeight = 34, sneakSpeed = 88;
 constexpr float flySpeed = 200;
+// Each slash draws the sword for drawTime, then swings it for the rest of slashTime. It is back in its
+// scabbard before the next slash while the button is held, and after the longer sheatheTime otherwise.
+constexpr float slashTime = .146f, slashGap = .218f, drawTime = .046f, sheatheTime = .26f;
+constexpr float flipTime = .6f;
+constexpr int flipTurns = 2;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -260,6 +265,10 @@ struct Run
           iframe = 0, shake = 0, stop = 0, banner = 0, delay = 0;
     // daze is the ninja's stun. quake is the landing shock, centred on quakeX.
     float daze = 0, quake = 0, quakeX = 0;
+    // sheathed goes from 0 when a slash ends to 1 when the sword is back in its scabbard.
+    // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
+    float sheathed = 1, flip = 0;
+    int flipDir = 1;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
     // The dev menu freezes the game while it is open. Its switches stay as they are when it closes.
@@ -380,7 +389,8 @@ struct Run
         airDash = true;
         crouch = false;
         vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = shake = stop = delay = 0;
-        daze = quake = 0;
+        daze = quake = flip = 0;
+        sheathed = 1;
         // Guards can stand close to where a stage starts, so the ninja begins with a moment of safety.
         iframe = 1.5f;
         banner = 1.65f;
@@ -1093,6 +1103,8 @@ struct Run
                 if (coy <= 0)
                 {
                     air = 0;
+                    flip = flipTime;
+                    flipDir = direction ? direction : face;
                     burst(x, y, 10, 0x8beeff, 90);
                 }
                 buffer = coy = 0;
@@ -1115,8 +1127,9 @@ struct Run
             {
                 swordBuffer = 0;
                 swingAim = aim;
-                slash = .146f;
-                lock = .218f;
+                slash = slashTime;
+                lock = slashGap;
+                sheathed = 0;
                 swings++;
                 sound(Swipe);
             }
@@ -1186,6 +1199,8 @@ struct Run
                 hurt();
             break;
         }
+        if (floorId >= 0 || dash > 0 || fly)
+            flip = 0;
         crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && !fly;
         if (y > 404 && god)
         {
@@ -1291,6 +1306,9 @@ struct Run
             swordBuffer -= dt;
             dashBuffer -= dt;
             slash -= dt;
+            if (slash <= 0)
+                sheathed = low(1, sheathed + dt / ((held & Cut) ? slashGap - slashTime : sheatheTime));
+            flip -= dt;
             lock -= dt;
             dash -= dt;
             cool -= dt;
@@ -1314,6 +1332,7 @@ struct Run
     void templeDecor(float offset);
     void masonry(float a, float b, float w, float h, float offset);
     void templeGround(const Platform &q, int i, float offset);
+    void ninja(float px, float py);
     void oniKing(const Enemy &v, float a, float b, bool warn);
     void dizzy(float a, float b);
     void overlay();
