@@ -30,6 +30,7 @@ const KEYS := {
 }
 
 var canvas
+var stage_view: StageView
 var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
@@ -51,6 +52,9 @@ func _ready() -> void:
 	canvas = extension
 	add_child(canvas)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stage_view = StageView.new()
+	stage_view.sheets = ART
+	add_child(stage_view)
 
 	var track := preload("res://audio/Chase.wav").duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -76,6 +80,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and is_dev_key(event):
 		if event.pressed and not event.echo:
 			pressed |= DEV_MENU
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		stage_view.next_quality()
 	elif event is InputEventKey and not event.echo and KEYS.has(event.keycode):
 		record_input(event.keycode, KEYS[event.keycode], event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -102,8 +108,10 @@ func _process(delta: float) -> void:
 	var held := 0
 	for action in down.values():
 		held |= int(action)
+	canvas.set_layered(stage_view.quality > StageView.CLASSIC)
 	mode = canvas.advance(delta, held, pressed, get_local_mouse_position())
 	commands = canvas.frame_commands()
+	stage_view.show_frame(canvas, commands, delta)
 	queue_redraw()
 	pressed = 0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if mode == RUNNING and focused else Input.MOUSE_MODE_VISIBLE
@@ -125,16 +133,7 @@ func _process(delta: float) -> void:
 			effects[i].play()
 
 func _draw() -> void:
-	for i in range(0, commands.size(), COMMAND_SIZE):
-		var texture := ART[int(commands[i + 11])]
-		var width := absf(commands[i + 2])
-		var height := commands[i + 3]
-		var size := Vector2(width, height)
-		var center := Vector2(commands[i], commands[i + 1]) + size * 0.5
-		var flip := -1.0 if commands[i + 2] < 0.0 else 1.0
-		var source := Rect2(commands[i + 6], commands[i + 7], commands[i + 8], commands[i + 9])
-		var alpha := clampi(roundi(commands[i + 5] * 255.0), 0, 255)
-		var tint := Color.hex((int(commands[i + 10]) << 8) | alpha)
-		draw_set_transform(center, commands[i + 4], Vector2(flip, 1.0))
-		draw_texture_rect_region(texture, Rect2(-size * 0.5, size), source, tint)
-	draw_set_transform(Vector2.ZERO)
+	# The stage view draws the stages itself unless the graphics are set to classic.
+	if not stage_view.visible:
+		StageView.paint(self, ART, commands, 0, commands.size() / COMMAND_SIZE)
+		stage_view.paint_toast(self)

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include "Paint.h"
 #include <godot_cpp/classes/node2d.hpp>
@@ -17,6 +18,10 @@ protected:
     static void _bind_methods()
     {
         ClassDB::bind_method(D_METHOD("frame_commands"), &BlastCanvas::frame_commands);
+        ClassDB::bind_method(D_METHOD("scene_info"), &BlastCanvas::scene_info);
+        ClassDB::bind_method(D_METHOD("ledges"), &BlastCanvas::ledges);
+        ClassDB::bind_method(D_METHOD("marks"), &BlastCanvas::marks);
+        ClassDB::bind_method(D_METHOD("set_layered", "on"), &BlastCanvas::set_layered);
         ClassDB::bind_method(D_METHOD("advance", "seconds", "held", "pressed", "mouse"), &BlastCanvas::advance);
         ClassDB::bind_method(D_METHOD("sound_flags"), &BlastCanvas::sound_flags);
         ClassDB::bind_method(D_METHOD("wants_fullscreen"), &BlastCanvas::wants_fullscreen);
@@ -43,6 +48,52 @@ public:
         const bool requested = game.fullscreen;
         game.fullscreen = false;
         return requested;
+    }
+
+    static PackedFloat32Array pack(const float* values, int n)
+    {
+        PackedFloat32Array packed;
+        packed.resize(n);
+        for (int i = 0; i < n; ++i)
+            packed.ptrw()[i] = values[i];
+        return packed;
+    }
+
+    void set_layered(bool on) { game.layered = on; }
+
+    // Stage (-1 while no stage is on screen), camera, stage clock, the first scenery, actor and HUD
+    // commands, how far the scene is moved down, and whether the game is running.
+    PackedFloat32Array scene_info() const
+    {
+        const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
+                              float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
+                              float(game.mode == blast::Running && !game.devOpen)};
+        return pack(info, 8);
+    }
+
+    // Four values for each ledge: x, y, width and type.
+    PackedFloat32Array ledges() const
+    {
+        float out[32 * 4];
+        for (int i = 0; i < game.np; ++i)
+        {
+            const auto& q = game.plats[i];
+            const float ledge[] = {q.x, q.y, q.w, float(q.type)};
+            std::copy(ledge, ledge + 4, out + i * 4);
+        }
+        return pack(out, game.np * 4);
+    }
+
+    // Five values for each mark the fight has left: x, y, size, age and kind.
+    PackedFloat32Array marks() const
+    {
+        float out[16 * 5];
+        int n = 0;
+        for (const auto& q : game.marks)
+            if (q.size > 0)
+                for (float v : {q.x, q.y, q.size, game.world - q.born, float(q.kind)})
+                    out[n++] = v;
+        return pack(out, n);
     }
 
     PackedFloat32Array frame_commands() const

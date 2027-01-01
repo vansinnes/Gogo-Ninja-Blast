@@ -12,6 +12,15 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | P or Escape | Pause |
 | H | Controls |
 | M / F | Sound / fullscreen |
+| G | Graphics: classic, light or full |
+
+**G** works at any time, and the game remembers your choice:
+
+- **Full** draws everything. The game starts with it.
+- **Light** keeps the lighting, but draws the stages in larger pixels and without light shafts. This is far less work for the graphics card.
+- **Classic** draws the plain sprites, without any shaders. Pick it if the game is slow or looks wrong.
+
+Until you choose with G, the game goes down one step by itself when it stays under 40 frames a second for a few seconds. That lasts until you close it.
 
 Press **§** (the key left of 1) for the hidden dev menu, which pauses the game. Use the mouse, or the arrow keys and Enter. It is always closed, with everything at its default, when the game starts.
 
@@ -43,7 +52,29 @@ Three enemies join the patrols, throwers and fliers:
 
 ## Edit or build
 
-`Main.tscn` and `main.gd` handle presentation, input and sound in Godot. Stage layouts, combat tuning and rules are in `native/Run.h`. `native/Paint.h` builds sprite commands that `main.gd` draws using Godot textures. The C++ extension passes only numeric commands to the renderer.
+`Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
+
+`main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
+
+1. It draws the scenery and the fighters into two off-screen pictures, and draws small pictures of the lights, the marks left on walls and the light shafts. Full graphics use the window's resolution, and light graphics use 640 by 360.
+2. Shaders combine these on screen, from back to front: backdrop, glows, scenery, fighters, water, mist, light shafts and the final colours. Particles drift in between.
+3. The HUD, menus and words come last, so no effect touches them.
+
+Everything is 2D. The shaders work out depth, normals and materials from the pixel art. The `LOOKS` table at the top of `stage_view.gd` sets each stage's light, colours, water, plants and particles.
+
+| File | Purpose |
+| --- | --- |
+| `shaders/backdrop.gdshader` | The painted background, in parallax layers |
+| `shaders/surface.gdshader` | Light, shadow and materials of the scenery and fighters |
+| `shaders/water.gdshader` | Waves and reflections on the ponds |
+| `shaders/mist.gdshader` | Mist in front of the walls |
+| `shaders/shafts.gdshader` and `add.gdshader` | Light shafts with shadows, and adding them to the picture |
+| `shaders/grass.gdshader` and `wind.gdshaderinc` | Wind in the grass |
+| `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
+| `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
+| `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
+| `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
+| `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
 
 The bundled libraries let you open and run the project without compiling. After making C++ changes, close Godot, extract `native/godot-cpp-source.zip` inside `native` to create the `native/godot-cpp` folder (or set `GODOT_CPP` to a godot-cpp 4.5 checkout), then run one of these commands from `native` with SCons and the matching C++ toolchain installed.
 

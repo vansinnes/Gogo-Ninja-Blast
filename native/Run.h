@@ -235,6 +235,11 @@ struct Mote
     float x, y, vx, vy, ttl;
     int color;
 };
+struct Mark
+{
+    float x, y, size, born;
+    int kind;
+};
 struct Jewel
 {
     float x, y;
@@ -275,7 +280,16 @@ struct Run
     bool devOpen = false, god = false, fly = false, quiet = false;
     int devRow = 0, safeFloor = 0;
     Quad list[2400];
-    int count = 0;
+    // Quads before worldQuad are the backdrop, those up to actorQuad the scenery, those up to hudQuad
+    // everything that moves, and the rest lie over the scene.
+    int count = 0, worldQuad = 0, actorQuad = 0, hudQuad = 0;
+    // When the renderer draws its own water, mist and drifting motes, those are left out of the list.
+    bool layered = false;
+    // The camera's speed, the camera's rise when the ninja jumps high, and how fast that changes.
+    float camSpeed = 0, lift = 0, liftSpeed = 0, jolt = 0;
+    // Burn marks and cracks left by the fight.
+    Mark marks[16]{};
+    int markId = 0;
     float random()
     {
         seed = int((unsigned(seed) * 1664525u + 1013904223u) & 0x7fffffffu);
@@ -285,6 +299,10 @@ struct Run
     {
         if (!muted)
             sounds |= 1 << s;
+    }
+    void mark(float a, float b, float size, int kind)
+    {
+        marks[markId++ % 16] = {a, b, size, world, kind};
     }
     void burst(float a, float b, int n, int color, float speed = 120)
     {
@@ -323,7 +341,9 @@ struct Run
         stage = num;
         mode = Running;
         np = ne = ng = 0;
-        world = cam = acc = 0;
+        world = cam = acc = camSpeed = lift = liftSpeed = jolt = 0;
+        for (auto &q : marks)
+            q.size = 0;
         kills = saveKills;
         stash = saveStash;
         score = saveScore;
@@ -593,6 +613,7 @@ struct Run
     void explode(float a, float b, float radius)
     {
         blasts[blastId++ % 12] = {a, b, .4f, radius};
+        mark(a, b, radius * .8f, 0);
         burst(a, b, int(radius * .35f), 0xffa52e, 90 + radius * 2.5f);
         shake = high(shake, radius > impactBlast ? 7 : 4);
         sound(Clash);
@@ -745,6 +766,7 @@ struct Run
         b.y = b.base;
         quake = quakeTime;
         quakeX = b.x;
+        mark(quakeX, plats[0].y, 70, 1);
         shake = high(shake, 13);
         burst(b.x - 26, b.y, 20, 0xd1e4fe, 170);
         burst(b.x + 26, b.y, 20, 0x8f86b5, 200);
@@ -1214,10 +1236,12 @@ struct Run
         }
         else if (y > 404)
             fail();
+        follow(lift, liftSpeed, high(0, 86 - y) * .84f, 28);
         if (stage != EclipseShrine)
         {
             float goal = bound(x - 202, 0, end - 640);
-            cam += (goal - cam) * .094f;
+            follow(cam, camSpeed, goal, 18);
+            cam = bound(cam, 0, end - 640);
             for (int i = 0; i < ng; ++i)
             {
                 auto &j = gems[i];
@@ -1243,9 +1267,15 @@ struct Run
             }
         }
     }
+    // A critically damped spring: it eases in and out of every move and never overshoots.
+    static void follow(float &value, float &speed, float goal, float stiffness)
+    {
+        speed += (stiffness * stiffness * (goal - value) - 2 * stiffness * speed) * dt;
+        value += speed * dt;
+    }
     float viewDrop() const
     {
-        return high(0, 86 - y) * .84f;
+        return high(0, lift);
     }
     void effects(float step)
     {

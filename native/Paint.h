@@ -80,6 +80,8 @@ inline void Run::templeBack()
 {
     const Tile sky = temple::Sky;
     sprite(sky, -60 * cam / (end - 640), 0, 700, 360, 0, 0xffffff, 1, templeSheet);
+    if (layered)
+        return;
     // A nearer tree line scrolls faster than the sky.
     const float shift = float(int(cam * .28f) % 612);
     for (float a = -shift; a < 640; a += 612)
@@ -93,9 +95,9 @@ inline void Run::templeBack()
 inline void Run::templeDecor(float offset)
 {
     // Pond behind the terraces. Its tile is aligned to the world so it scrolls with the stone.
-    for (float a = -float(int(offset) % 192); a < 640; a += 192)
+    for (float a = -float(int(offset) % 192); !layered && a < 640; a += 192)
         sprite(temple::Water, a, 320, 192, 60, 0, 0xffffff, 1, templeSheet);
-    for (int i = 0; i < 26; ++i)
+    for (int i = 0; i < (layered ? 0 : 26); ++i)
     {
         float a = float(int(i * 97 + 9700 - offset) % 700);
         a = a < 0 ? a + 670 : a - 30;
@@ -382,8 +384,9 @@ inline void Run::scene()
         Tile bg{(panel % 2) * 836 + 3, (panel / 2) * 471 + 3, 830, 464};
         sprite(bg, -(arena ? 0 : 60 * cam / (end - 640)), 0, arena ? 640 : 700, 360, 0, 0xffffff, 1, 2);
     }
-    box(0, 0, 640, 360, 0x0b0830, .13f);
-    for (int i = 0; i < 42; ++i)
+    if (!layered)
+        box(0, 0, 640, 360, 0x0b0830, .13f);
+    for (int i = 0; i < (layered ? 0 : 42); ++i)
     {
         int a = int(i * 371 + 36000 - world * (i % 3 + 1) * 11 - cam * .4f) % 680 - 18;
         int b = int(i * 91 + world * (i % 4 + 1) * 7) % 380 - 12;
@@ -392,7 +395,7 @@ inline void Run::scene()
         else
             sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
-    const int firstWorldQuad = count;
+    worldQuad = count;
     if (stage == MoonGate)
         templeDecor(offset);
     for (int i = 0; i < np; ++i)
@@ -479,6 +482,7 @@ inline void Run::scene()
         if (q.type == 4 || q.type == 1)
             sprite(Spikes, a + 16, b - 20);
     }
+    actorQuad = count;
     for (int i = 0; i < ng; ++i)
     {
         auto j = gems[i];
@@ -647,10 +651,10 @@ inline void Run::scene()
     for (auto &q : sparks)
         if (q.ttl > 0)
             box(rounded(q.x - offset), rounded(q.y), q.ttl > .18f ? 4 : 2, 2, q.color);
-    const float jolt = quake > 0 ? float(rounded(5 * quake / quakeTime * sine(world * 75))) : 0.f;
-    for (int i = firstWorldQuad; i < count; ++i)
+    jolt = quake > 0 ? float(rounded(5 * quake / quakeTime * sine(world * 75))) : 0.f;
+    for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
-    // HUD
+    hudQuad = count;
     box(12, 11, 128, 38, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
     number(deaths, 3, 54, 18, scarlet);
@@ -716,10 +720,10 @@ inline void Run::overlay()
         box(125, 37, 390, 286, navy, .98f);
         box(125, 37, 390, 2, scarlet);
         label("CONTROLS", 320, 59, 3, ivory);
-        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "S / DOWN", "SHIFT", "ESC / P", "M / F"};
+        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "S / DOWN", "SHIFT", "ESC / P", "M / F / G"};
         const char *act[] = {"MOVE LEFT / RIGHT",     "JUMP / DOUBLE JUMP",   "AIM KATANA",
                              "SLASH / HOLD TO CHAIN", "CROUCH / SNEAK", "DASH THROUGH ATTACKS", "PAUSE",
-                             "SOUND / FULLSCREEN"};
+                             "SOUND / SCREEN / GRAPHICS"};
         for (int i = 0; i < 8; ++i)
         {
             label(keys[i], 153, 97 + i * 17, 1.5f, cyan, false);
@@ -789,7 +793,7 @@ inline void Run::devPanel()
 }
 inline void Run::render()
 {
-    count = 0;
+    count = worldQuad = actorQuad = hudQuad = 0;
     if (mode == Title || (mode == Instructions && prev == Title))
     {
         sprite({0, 0, 1672, 941}, 0, 0, 640, 360, 0, 0xffffff, 1, 1);
