@@ -266,7 +266,8 @@ struct Run
     bool devOpen = false, god = false, fly = false, quiet = false;
     int devRow = 0, safeFloor = 0;
     Quad list[2400];
-    int count = 0;
+    // Quads before worldQuad are the backdrop, and those from hudQuad on lie over the scene.
+    int count = 0, worldQuad = 0, hudQuad = 0;
     float random()
     {
         seed = int((unsigned(seed) * 1664525u + 1013904223u) & 0x7fffffffu);

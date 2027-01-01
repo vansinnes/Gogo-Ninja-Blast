@@ -29,6 +29,7 @@ const KEYS := {
 }
 
 var canvas
+var stage_view: StageView
 var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
@@ -50,6 +51,9 @@ func _ready() -> void:
 	canvas = extension
 	add_child(canvas)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stage_view = StageView.new()
+	stage_view.sheets = ART
+	add_child(stage_view)
 
 	var track := preload("res://audio/Chase.wav").duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -103,6 +107,7 @@ func _process(delta: float) -> void:
 		held |= int(action)
 	mode = canvas.advance(delta, held, pressed, get_local_mouse_position())
 	commands = canvas.frame_commands()
+	stage_view.show_frame(commands, canvas.scene_info())
 	queue_redraw()
 	pressed = 0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if mode == RUNNING and focused else Input.MOUSE_MODE_VISIBLE
@@ -124,16 +129,6 @@ func _process(delta: float) -> void:
 			effects[i].play()
 
 func _draw() -> void:
-	for i in range(0, commands.size(), COMMAND_SIZE):
-		var texture := ART[int(commands[i + 11])]
-		var width := absf(commands[i + 2])
-		var height := commands[i + 3]
-		var size := Vector2(width, height)
-		var center := Vector2(commands[i], commands[i + 1]) + size * 0.5
-		var flip := -1.0 if commands[i + 2] < 0.0 else 1.0
-		var source := Rect2(commands[i + 6], commands[i + 7], commands[i + 8], commands[i + 9])
-		var alpha := clampi(roundi(commands[i + 5] * 255.0), 0, 255)
-		var tint := Color.hex((int(commands[i + 10]) << 8) | alpha)
-		draw_set_transform(center, commands[i + 4], Vector2(flip, 1.0))
-		draw_texture_rect_region(texture, Rect2(-size * 0.5, size), source, tint)
-	draw_set_transform(Vector2.ZERO)
+	# The stage view takes over on the stages it has layered art for.
+	if not stage_view.visible:
+		StageView.paint(self, ART, commands, 0, commands.size() / COMMAND_SIZE)

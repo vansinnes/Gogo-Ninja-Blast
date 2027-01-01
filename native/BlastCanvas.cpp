@@ -17,6 +17,7 @@ protected:
     static void _bind_methods()
     {
         ClassDB::bind_method(D_METHOD("frame_commands"), &BlastCanvas::frame_commands);
+        ClassDB::bind_method(D_METHOD("scene_info"), &BlastCanvas::scene_info);
         ClassDB::bind_method(D_METHOD("advance", "seconds", "held", "pressed", "mouse"), &BlastCanvas::advance);
         ClassDB::bind_method(D_METHOD("sound_flags"), &BlastCanvas::sound_flags);
         ClassDB::bind_method(D_METHOD("wants_fullscreen"), &BlastCanvas::wants_fullscreen);
@@ -43,6 +44,20 @@ public:
         const bool requested = game.fullscreen;
         game.fullscreen = false;
         return requested;
+    }
+
+    // Stage (-1 while no stage is on screen), camera, stage clock, and the first world and HUD commands.
+    PackedFloat32Array scene_info() const
+    {
+        PackedFloat32Array info;
+        info.resize(5);
+        float* output = info.ptrw();
+        output[0] = game.hudQuad ? float(game.stage) : -1.f;
+        output[1] = game.cam;
+        output[2] = game.world;
+        output[3] = float(game.worldQuad);
+        output[4] = float(game.hudQuad);
+        return info;
     }
 
     PackedFloat32Array frame_commands() const

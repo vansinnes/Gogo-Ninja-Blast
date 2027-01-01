@@ -288,7 +288,7 @@ inline void Run::scene()
         else
             sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
-    const int firstWorldQuad = count;
+    worldQuad = count;
     if (stage == MoonGate)
         templeDecor(offset);
     for (int i = 0; i < np; ++i)
@@ -566,9 +566,9 @@ inline void Run::scene()
         if (q.ttl > 0)
             box(rounded(q.x - offset), rounded(q.y), q.ttl > .18f ? 4 : 2, 2, q.color);
     const float jolt = quake > 0 ? float(rounded(5 * quake / quakeTime * sine(world * 75))) : 0.f;
-    for (int i = firstWorldQuad; i < count; ++i)
+    for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
-    // HUD
+    hudQuad = count;
     box(12, 11, 128, 38, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
     number(deaths, 3, 54, 18, scarlet);
@@ -707,7 +707,7 @@ inline void Run::devPanel()
 }
 inline void Run::render()
 {
-    count = 0;
+    count = worldQuad = hudQuad = 0;
     if (mode == Title || (mode == Instructions && prev == Title))
     {
         sprite({0, 0, 1672, 941}, 0, 0, 640, 360, 0, 0xffffff, 1, 1);
