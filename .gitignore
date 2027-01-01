@@ -1,0 +1,20 @@
+# Godot editor cache
+.godot/
+
+# Exported game (export_presets.cfg writes it to the project root)
+/GoGoNinjaBlast.*
+/libblast.*.dll
+
+# Temporary library copies left by the editor on Windows
+bin/~*
+*.TMP
+
+# C++ build output
+native/godot-cpp/
+.sconsign.dblite
+*.obj
+*.o
+*.os
+bin/*.exp
+bin/*.lib
+bin/*.pdb

@@ -1,0 +1,395 @@
+#pragma once
+#include "Run.h"
+namespace blast
+{
+constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
+inline Tile frameOf(Tile q, int i, int w)
+{
+    return {q.x + i * w, q.y, w, q.h};
+}
+inline void Run::sprite(Tile q, float a, float b, float w, float h, float rot, int tint, float alpha,
+                        int sheet)
+{
+    if (!w)
+        w = float(q.w);
+    if (!h)
+        h = float(q.h);
+    if (count < 2400)
+        list[count++] = {a, b, w, h, rot, alpha, q.x, q.y, q.w, q.h, tint, sheet};
+}
+inline void Run::box(float a, float b, float w, float h, int color, float alpha)
+{
+    if (w > 0 && h > 0)
+        sprite(White, a, b, w, h, 0, color, alpha);
+}
+inline void Run::label(const char *str, float a, float b, float size, int tint, bool center)
+{
+    int n = 0;
+    while (str[n])
+        ++n;
+    if (center)
+        a -= size * (n * 6 - 1) / 2;
+    for (int i = 0; i < n; ++i)
+    {
+        if (str[i] != ' ')
+            sprite(frameOf(Alphabet, str[i] - 32, 7), rounded(a + i * 6 * size) - size, b - size, 7 * size,
+                   9 * size, 0, tint);
+    }
+}
+inline void Run::number(int n, int digits, float a, float b, int tint)
+{
+    char buf[12] = {};
+    for (int i = digits; i > 0; --i)
+    {
+        buf[i - 1] = char(48 + n % 10);
+        n /= 10;
+    }
+    label(buf, a, b, 1, tint, false);
+}
+inline void Run::button(int a, int b, const char *str, bool active, int icon)
+{
+    bool hover = inside(float(a), float(b), 179, 31);
+    sprite(active ? (hover ? Select : Play) : (hover ? Focus : Sub), float(a), float(b));
+    if (icon)
+        sprite(icon == 1 ? Triangle : Pad, float(a + (icon == 1 ? 26 : 24)), float(b + 7));
+    label(str, float(a + (icon ? 102 : 90)), float(b + 7), 2, ivory);
+}
+inline void Run::scene()
+{
+    float offset = rounded(cam + shake * sine(world * 196));
+    Tile bg{(stage % 2) * 836 + 3, (stage / 2) * 471 + 3, 830, 464};
+    sprite(bg, -(stage == 3 ? 0 : 60 * cam / (end - 640)), 0, stage == 3 ? 640 : 700, 360, 0, 0xffffff, 1, 2);
+    box(0, 0, 640, 360, 0x0b0830, .13f);
+    for (int i = 0; i < 42; ++i)
+    {
+        int a = int(i * 371 + 36000 - world * (i % 3 + 1) * 11 - cam * .4f) % 680 - 18;
+        int b = int(i * 91 + world * (i % 4 + 1) * 7) % 380 - 12;
+        if (stage == 1 || i % 4)
+            box(float(a), float(b), 2, 2, stage == 1 ? cyan : amber, .5f + .45f * sine(i + time * 3));
+        else
+            sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == 3 ? 0xea80ff : 0xffffff);
+    }
+    const int firstWorldQuad = count;
+    for (int i = 0; i < np; ++i)
+    {
+        auto q = plats[i];
+        float a = q.x - offset, b = q.y;
+        if (a + q.w < -20 || a > 660)
+            continue;
+        if (i + 1 < np && stage != 3 && plats[i + 1].x - q.x - q.w >= 270)
+        {
+            box(a + q.w + 14, b - 20, 91, 16, navy, .88f);
+            label("AIR DASH  >>", a + q.w + 60, b - 16, 1, cyan);
+        }
+        if (q.type == 2 || (!i && stage != 3))
+        {
+            sprite(Lamp, a + 11, b - 85);
+            int light = q.type == 2 ? cyan : 0xff7733;
+            sprite(Glow, a - 20, b - 107, 112, 112, 0, light, .8f);
+            if (q.type == 2)
+            {
+                box(a + 28, b - 62, 15, 20, light, .9f);
+                sprite(Star, a + 30, b - 57, 11, 11);
+            }
+        }
+        if (i == np - 1 && stage != 3)
+        {
+            float g = a + q.w - 126;
+            sprite(Gate, g, b - 113);
+            if (!enemies[ne - 1].hp)
+            {
+                sprite(Glow, g - 4, b - 104, 128, 128, 0, cyan);
+                label("EXIT", g + 60, b - 64, 1, cyan);
+            }
+            else
+            {
+                box(g + 24, b - 59, 72, 16, navy, .88f);
+                label("KILL GUARD", g + 60, b - 54, 1, amber);
+            }
+        }
+        if (stage == 3 && !i)
+        {
+            sprite(Lamp, 10, b - 85);
+            sprite(Lamp, 590, b - 85);
+        }
+        Tile tile = stage == 0 ? Roof : stage == 1 ? Moss : stage == 2 ? Fort : Shrine;
+        if (q.type == 3)
+            tile.h = 35;
+        for (int j = 0; j < q.w; j += 96)
+        {
+            Tile part = tile;
+            part.w = int(low(q.w - j, 96));
+            sprite(part, a + j, b);
+            if (q.type != 3 && b + part.h < 360)
+            {
+                part.y += 114;
+                part.h = 46;
+                for (float yy = b + 160; yy < 360; yy += 46)
+                    sprite(part, a + j, yy);
+            }
+        }
+        if (q.type == 3 && stage == 1)
+        {
+            for (int j = 0; j < 3; ++j)
+                sprite(Glow, a + q.w * (.2f + .3f * j) - 20, b + 16, 40, 40, 0, cyan);
+        }
+        if (q.type == 3 && stage == 2)
+        {
+            box(a, b + 2, q.w, 3, scarlet);
+            for (int j = 0; j < 4; ++j)
+                sprite(White, a + q.w * (.15f + .22f * j), b + 4, 2, 13, .4f, scarlet);
+            if (q.timer > 0)
+                box(a, b, q.w, 32, scarlet, .55f + .4f * sine(world * 41));
+        }
+        if (q.type == 4 || q.type == 1)
+            sprite(Spikes, a + 16, b - 20);
+    }
+    for (int i = 0; i < ng; ++i)
+    {
+        auto j = gems[i];
+        float a = j.x - offset, b = j.y + 3 * sine(world * 4 + i);
+        if (!j.taken && a > -12 && a < 652)
+        {
+            sprite(Glow, a - 16, b - 16, 32, 32, 0, amber);
+            sprite(Gem, a - 6, b - 6);
+        }
+    }
+    for (int i = 0; i < ne; ++i)
+    {
+        auto &v = enemies[i];
+        float a = rounded(v.x - offset), b = rounded(v.y);
+        if (!v.hp || a < -80 || a > 720)
+            continue;
+        int k = v.kind;
+        bool warn = v.clock <= .4f && v.attack <= 0 && (k != Patrol || mag(x - v.x) < 85);
+        if (k == Demon)
+        {
+            warn = v.clock <= .6f && v.attack <= 0 && v.vault <= 0;
+            if (v.vault > 0)
+            {
+                sprite(Glow, v.target - 64, 264, 128, 49, 0, scarlet);
+                box(v.target - 34, 286, 68, 3, scarlet);
+            }
+            if (warn || v.attack > 0)
+            {
+                if (v.pattern % 3 == 2)
+                    for (int j = -2; j <= 2; ++j)
+                    {
+                        float f = v.target + j * 136;
+                        box(f - 21, 0, 42, 289, scarlet, warn ? .26f : .94f);
+                        box(f - 2, 0, 4, 289, warn ? scarlet : ivory);
+                    }
+                if (v.pattern % 3 == 1)
+                    box(v.dir < 0 ? 0 : a, b - 30, v.dir < 0 ? a : 640 - a, 3, scarlet, .9f);
+            }
+            sprite(Glow, a - 94, b - 139, 188, 188, 0, v.hp <= bossLife / 2 ? scarlet : 0xaa39ff);
+            sprite(Oni, a - 45, b - 93 + 2 * sine(world * 5), 90 * v.dir, 94, 0,
+                   v.hp <= bossLife / 2 ? 0xff9999 : 0xffffff);
+            sprite(Sword, a + v.dir * 45 - 40, b - 45, 80 * v.dir, 17, v.dir * (warn ? -.93f : -.23f),
+                   0xff8a94);
+            if (v.attack > 0 && v.pattern % 3 == 1)
+                sprite(Arc, a - 74, b - 112, 148, 148, v.dir > 0 ? 0 : pi, 0xff5566);
+        }
+        else if (k == Flyer)
+        {
+            sprite(frameOf(Wisp, int(world * 11) % 3, 48), a - 24, b - 34);
+            warn = false;
+        }
+        else
+        {
+            int pose = k == Thrower || warn ? int(world * 3) % 2 : 2 + int(world * 9) % 6;
+            sprite(frameOf(k == Patrol ? Guard : Caster, pose, 50), a - 25, b - 46, v.dir < 0 ? 50 : -50, 48);
+            if (k == Patrol)
+            {
+                sprite(Sword, a + v.dir * 23 - 24, b - 23, 48 * v.dir, 10,
+                       v.dir * (v.attack > 0 ? 0 : -.36f));
+                if (v.attack > 0)
+                    sprite(Arc, a - 57, b - 77, 114, 114, v.dir > 0 ? 0 : pi, 0xff8866);
+            }
+            else
+                sprite(Star, a + v.dir * 21 - 8, b - 28, 16, 16, world * 5, 0xffa6e2);
+        }
+        if (warn)
+        {
+            float yy = b - (k == Demon ? 114 : 69);
+            box(a - 7, yy - 3, 15, 20, navy);
+            label("!", a, yy, 2, amber);
+        }
+        if (v.flash > 0)
+            sprite(Glint, a - 26, b - 46, 52, 52, world * 9);
+    }
+    for (auto q : shots)
+        if (q.ttl > 0)
+        {
+            float a = q.x - offset, b = q.y;
+            sprite(Glow, a - 21, b - 21, 42, 42, 0, scarlet);
+            sprite(Star, a - 9, b - 9, 18, 18, world * 11, 0xff663f);
+            box(a - 2, b - 2, 4, 4, ivory);
+        }
+    float px = rounded(x - offset), py = rounded(y);
+    if (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0)
+    {
+        int pose =
+            floorId < 0 ? (vy < 0 ? 8 : 9) : (mag(vx) > 20 ? 2 + int(world * 15) % 6 : int(world * 2) % 2);
+        Tile ninja = frameOf(Hero, pose, 50);
+        if (dash > 0)
+            for (int j = 4; j > 0; --j)
+                sprite(ninja, px - 25 - j * dashDir * 13, py - 46, 50 * face, 48, 0, cyan, .52f - .09f * j);
+        sprite(frameOf(Scarf, int(world * 14) % 4, 37), px - face * 24 - 18, py - 38, 37 * face, 19);
+        sprite(ninja, px - 25, py - 46, 50 * face, 48);
+        float t = aim;
+        if (slash > 0)
+        {
+            t = swingAim + sign(float(swings % 2) - .5f) * (1.05f - slash * 14);
+            sprite(Arc, px - 74, py - 96, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
+        }
+        float dist = slash > 0 ? 32 : 25;
+        sprite(Sword, px + dist * cosine(t) - 29, py - 28 + dist * sine(t), 58, 12, t);
+        sprite(Glint, px + (dist + 26) * cosine(t) - 5, py - 27 + (dist + 26) * sine(t), 10, 10, t, cyan,
+               .92f);
+    }
+    for (auto &q : sparks)
+        if (q.ttl > 0)
+            box(rounded(q.x - offset), rounded(q.y), q.ttl > .18f ? 4 : 2, 2, q.color);
+    for (int i = firstWorldQuad; i < count; ++i)
+        list[i].y += viewDrop();
+    // HUD
+    box(12, 11, 128, 38, navy, .92f);
+    for (int i = 0; i < 5; ++i)
+        sprite(Heart, float(16 + i * 18), 14, 15, 15, 0, i < hp ? 0xffffff : 0x402c56);
+    sprite(Gem, 108, 15);
+    number(stash, 1, 125, 18, amber);
+    label("DASH", 19, 35, 1, ivory, false);
+    box(50, 36, 81, 5, 0x243363);
+    box(50, 36, 81 * (1 - high(cool, 0) / .68f), 5, cyan);
+    box(248, 11, 144, 31, navy, .9f);
+    label(stage == 3 && enemies[0].hp <= bossLife / 2 ? "ONI KING / RAGE" : names[stage], 320, 17, 1, ivory);
+    if (stage == 3)
+    {
+        box(255, 30, 130, 6, 0x451835);
+        box(255, 30, 130 * enemies[0].hp / float(bossLife), 6, scarlet);
+    }
+    else
+    {
+        box(255, 31, 130, 3, 0x263164);
+        box(255, 31, 130 * x / end, 3, scarlet);
+        sprite(Star, 250 + 130 * x / end, 27, 10, 10, world);
+    }
+    box(469, 11, 86, 24, navy, .9f);
+    label("PTS", 477, 19, 1, amber, false);
+    number(score, 7, 504, 19);
+    if (banner > 0)
+    {
+        if (!save && stage > 0 && stage < 3)
+        {
+            box(212, 92, 216, 16, navy, .91f);
+            label(stage == 1 ? "RIDE THE MOVING LEDGES" : "RED LEDGES COLLAPSE", 320, 95, 1, amber);
+        }
+        box(212, 63, 216, 29, navy, .91f);
+        label(save         ? "CHECKPOINT"
+              : stage == 3 ? "THE ONI KING"
+              : stage == 0 ? "STAGE 01"
+              : stage == 1 ? "STAGE 02"
+                           : "STAGE 03",
+              320, 70, 2, save ? cyan : ivory);
+    }
+    if (mode == Running)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            box(mx + s * 8 - 3, my - 1, 7, 3, navy);
+            box(mx - 1, my + s * 8 - 3, 3, 7, navy);
+            box(mx + s * 8 - 2, my, 5, 1, ivory);
+            box(mx, my + s * 8 - 2, 1, 5, ivory);
+        }
+        box(mx - 1, my - 1, 3, 3, scarlet);
+    }
+}
+inline void Run::overlay()
+{
+    if (mode == Instructions)
+    {
+        box(0, 0, 640, 360, navy, .8f);
+        box(125, 37, 390, 286, navy, .98f);
+        box(125, 37, 390, 2, scarlet);
+        label("CONTROLS", 320, 59, 3, ivory);
+        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "SHIFT", "ESC / P", "M / F"};
+        const char *act[] = {"MOVE LEFT / RIGHT",     "JUMP / DOUBLE JUMP",   "AIM KATANA",
+                             "SLASH / HOLD TO CHAIN", "DASH THROUGH ATTACKS", "PAUSE",
+                             "SOUND / FULLSCREEN"};
+        for (int i = 0; i < 7; ++i)
+        {
+            label(keys[i], 153, 102 + i * 19, 1.5f, cyan, false);
+            label(act[i], 283, 102 + i * 19, 1.5f, ivory, false);
+        }
+        label("CUT SHOTS BEFORE THEY HIT. SLASH DOWN TO BOUNCE.", 320, 242, 1, amber);
+        label("8 GEMS HEAL ONE HEART. DEFEAT THE EXIT GUARD.", 320, 255, 1, amber);
+        button(230, 278, "BACK");
+    }
+    else if (mode == Paused)
+    {
+        box(0, 0, 640, 360, navy, .78f);
+        label("PAUSED", 320, 94, 4, ivory);
+        button(230, 151, "RESUME");
+        button(230, 187, "CONTROLS", false);
+        button(230, 223, "QUIT RUN", false);
+    }
+    else if (mode == Dead || mode == Won || mode == Cleared)
+    {
+        box(0, 0, 640, 360, navy, .79f);
+        label(mode == Dead  ? "FALLEN"
+              : mode == Won ? "VICTORY!"
+                            : "STAGE CLEAR",
+              320, 106, 4, mode == Dead ? scarlet : amber);
+        label("KILLS", 211, 164, 1, cyan, false);
+        number(kills, 3, 250, 164);
+        label("SCORE", 291, 164, 1, cyan, false);
+        number(score, 7, 330, 164);
+        label("FALLS", 392, 164, 1, cyan, false);
+        number(deaths, 3, 431, 164);
+        label(mode == Dead  ? (save ? "RETURN TO CHECKPOINT" : "RETRY THIS STAGE")
+              : mode == Won ? "THE CURSE IS BROKEN"
+                            : names[stage + 1],
+              320, 186, 1, ivory);
+        button(230, 213, mode == Dead ? "RETRY" : mode == Won ? "TITLE" : "CONTINUE");
+    }
+}
+inline void Run::render()
+{
+    count = 0;
+    if (mode == Title || (mode == Instructions && prev == Title))
+    {
+        sprite({0, 0, 1672, 941}, 0, 0, 640, 360, 0, 0xffffff, 1, 1);
+        for (int i = 0; i < 20; ++i)
+        {
+            float a = float(int(37000 + i * 143 - time * (10 + i % 6 * 5)) % 710 - 30),
+                  b = float(int(71 * i + time * (9 + i % 9)) % 400 - 20);
+            if (a < 315 && b > 20 && b < 290)
+                continue;
+            sprite(Leaf, a, b, 6 + i % 8, 5 + i % 6, time * .8f + i, 0xffffff, .82f);
+        }
+        sprite(Star, 60, 55, 21, 21, time * .7f, amber);
+        sprite(Star, 263, 45, 21, 21, -time * .7f, amber);
+        sprite(LogoGOGO, 88, 31, 163, 62);
+        sprite(LogoNINJA, 14, 69, 301, 106);
+        sprite(LogoBLAST, 20, 131, 290, 87);
+        float blink = high(0, sine(time * 3));
+        sprite(Glint, 275, 60, 20, 20, time, ivory, blink);
+        sprite(Glint, 364, 288, 23, 23, time, cyan, 1 - blink);
+        button(76, 218, "START GAME", !choice, 1);
+        button(76, 255, "CONTROLS", choice, 2);
+    }
+    else
+        scene();
+    overlay();
+    for (int i = 0; i < 2; ++i)
+    {
+        float a = 564.f + i * 35;
+        box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);
+        box(a, 34, 29, 1, 0x4672a8);
+        sprite(i ? Expand : Audio, a + 7, 16);
+        if (!i && muted)
+            sprite(White, a + 5, 21, 19, 2, -.75f, scarlet);
+    }
+}
+} // namespace blast

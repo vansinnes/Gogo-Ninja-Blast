@@ -1,0 +1,13 @@
+import os
+from pathlib import Path
+
+project = Path(Dir("#").abspath)
+bindings = Path(os.environ.get("GODOT_CPP", str(project / "godot-cpp"))).resolve()
+if not (bindings / "SConstruct").is_file():
+    Exit("Set GODOT_CPP to the godot-cpp godot-4.5-stable checkout.")
+ARGUMENTS.setdefault("build_profile", str(project / "profile.json"))
+env = SConscript(str(bindings / "SConstruct"))
+name = "libblast" + env["suffix"] + env["SHLIBSUFFIX"]
+output = project.parent / "bin" / name
+library = env.SharedLibrary(str(output), ["BlastCanvas.cpp"], SHLIBPREFIX="")
+Default(library)
