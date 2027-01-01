@@ -27,12 +27,13 @@ public:
     {
         game.update(static_cast<float>(seconds), held, pressed, mouse.x, mouse.y);
         game.render();
-        return game.mode;
+        // The open dev menu counts as a pause, so the mouse pointer is visible on it.
+        return game.devOpen ? blast::Paused : game.mode;
     }
 
     int sound_flags()
     {
-        int flags = game.sounds | (game.muted ? 65536 : 0) | (game.dev ? 131072 : 0);
+        int flags = game.sounds | (game.muted ? 65536 : 0) | (game.quiet ? 131072 : 0);
         game.sounds = 0;
         return flags;
     }

@@ -13,7 +13,12 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | H | Controls |
 | M / F | Sound / fullscreen |
 
-Click the **DevMode** button to switch it on or off, or hold and drag it to move it. While it is on, the ninja is invincible and can fly, and the music is silent. Hold Space, W or Up to rise and S or Down to descend.
+Press **§** (the key left of 1) for the hidden dev menu, which pauses the game. Use the mouse, or the arrow keys and Enter. It is always closed, with everything at its default, when the game starts.
+
+- **God mode**: nothing kills or stuns you. Falling puts you back on the last solid ground.
+- **Fly**: hold Space, W or Up to rise and S or Down to descend.
+- **Music**: turns only the music off.
+- **Go to level**: starts a new run at any of the five stages.
 
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 
