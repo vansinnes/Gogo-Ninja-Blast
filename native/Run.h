@@ -123,7 +123,7 @@ inline bool hovers(int kind)
 }
 inline int toughness(int kind)
 {
-    return kind == Demon ? bossLife : kind == Brute ? 6 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
+    return kind == Demon ? bossLife : kind == Brute ? 5 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
 }
 // The Oni King's attacks, in the order he repeats them.
 enum Assault
@@ -139,8 +139,9 @@ constexpr float stunTime = 2;
 // After landing the ground shakes for quakeTime, and only the first quakeHit of it can stun.
 constexpr float quakeTime = .6f, quakeHit = .12f, leapTime = .78f, volleyGap = .45f, upslashTime = .34f;
 constexpr float glide = 1.05f, charge = .85f;
-// A rocket cut out of the air blows up wider than the sword reaches, so cutting one is never safe.
-constexpr float impactBlast = 40, cutBlast = 100;
+// A rocket that is cut or hits the ninja blows up wider than the sword reaches, so cutting one is never safe.
+// One that hits a wall or the ground makes the smaller blast, so ducking under it stays safe.
+constexpr float impactBlast = 40, wideBlast = 100;
 // Shots fly at head height, which is above the top of a crouching ninja.
 constexpr float headHeight = 34, sneakSpeed = 88;
 constexpr float flySpeed = 200;
@@ -1042,13 +1043,13 @@ struct Run
                     burst(q.x, q.y, 9, 0x68faff);
                     sound(Clash);
                     if (q.rocket)
-                        explode(q.x, q.y, cutBlast);
+                        explode(q.x, q.y, wideBlast);
                 }
                 else if (mag(q.x - x) < 15 && mag(q.y - chest()) < (crouch ? 11 : 20) && dash <= 0)
                 {
                     q.ttl = 0;
                     if (q.rocket)
-                        explode(q.x, q.y, impactBlast);
+                        explode(q.x, q.y, wideBlast);
                     else
                         hurt();
                 }
