@@ -29,7 +29,7 @@ Press **§** (the key left of 1) for the hidden dev menu, which pauses the game.
 - **Music**: turns only the music off.
 - **Go to level**: starts a new run at any of the five stages.
 
-Every slash draws the katana from the scabbard on the ninja's belt and puts it back afterwards. A double jump is a set of two front flips, and you can slash or dash out of it.
+The ninja carries his katana in a scabbard behind his back. Every slash is one motion: he pulls it over his shoulder and cuts through your aim. A double jump is a set of two front flips, and you can slash or dash out of it.
 
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 
@@ -53,6 +53,8 @@ Three enemies join the patrols, throwers and fliers:
 ## Edit or build
 
 `Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
+
+`tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::ninja` in `native/Paint.h` picks the frames and moves his sword arm.
 
 `main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
