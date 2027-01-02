@@ -14,6 +14,8 @@ uniform float far_x;
 uniform float span;
 uniform int kind;
 uniform float falls;
+// How far the sky has darkened for the Oni King's great attacks, from 0 to 1.
+uniform float gloom = 0.0;
 
 // How wide the moon, sun or eclipse of each stage is, from its middle to its rim, in pixels of the art.
 const float DISC[5] = float[5](55.5, 69.0, 0.0, 52.0, 82.0);
@@ -153,6 +155,10 @@ void fragment() {
 	}
 	// Keeps the whole backdrop quieter than the play layer, except for its light.
 	color = mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.9);
+	// Everything but the eclipse sinks into a deep red night.
+	float lit = exp(-outside / 16.0) * step(1.0, rim);
+	vec3 night = vec3(0.5, 0.13, 0.2) * dot(color, vec3(0.3, 0.55, 0.15));
+	color = mix(color, mix(night, color * vec3(1.15, 0.8, 0.8), lit), gloom * 0.9);
 	float quiet = mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y));
 	COLOR = vec4(color * mix(quiet, 1.0, exp(-outside / 18.0) * step(1.0, rim)), 1.0);
 }

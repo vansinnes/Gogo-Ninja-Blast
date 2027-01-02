@@ -40,9 +40,13 @@ The Oni King repeats four attacks, and fights faster below half health:
 - **Star volley**: two waves of stars, each aimed at where you are when he throws it.
 - **Upward slash**: closes in, drops his blade behind him, then cuts from the ground to above his head. Back away or dash behind him. It reaches the side ledges.
 - **Charge**: jump over it or dash through. He is stunned for 2 seconds afterwards and safe to touch, so this is the time to hit him.
-- **Pillars**: stand between the marked columns.
+- **Arrow storm**: fire arrows fly up past the eclipse and rain down in waves, three at first and four below half health. Each wave marks its lanes on the ground first, and one of them is always where you stand, so keep moving. The ledges give no shelter, and arrows cannot be cut.
 
-After the volley and the pillars he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
+At 30% health he rages. He roars, which pushes you back and lets nothing harm him, and adds a new attack:
+
+- **Cutline**: he sheathes his blade, a thin line shows the height of your waist, and then he cuts across the whole arena in both directions. Jump over it, crouch under it or dash through it. On a ledge, it comes at that height instead.
+
+After the volley and the arrow storm he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
 
 Three enemies join the patrols, throwers and fliers:
 
@@ -57,6 +61,8 @@ Three enemies join the patrols, throwers and fliers:
 `Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
 
 `tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::ninja` in `native/Paint.h` picks the frames and moves his sword arm.
+
+`tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 
 `main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
@@ -77,6 +83,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
+| `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |
 | `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
 | `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
 

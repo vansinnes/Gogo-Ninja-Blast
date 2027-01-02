@@ -101,6 +101,10 @@ enum Cue
     Clear,
     Death,
     Menu,
+    Roar,
+    Loose,
+    Rainfall,
+    Moonsplit,
     Count
 };
 enum Kind
@@ -121,6 +125,15 @@ enum Stage
     EmberKeep,
     EclipseShrine
 };
+// Waves of the arrow storm, the time between them, and how long all of it takes.
+inline int stormWaves(bool fast)
+{
+    return fast ? 4 : 3;
+}
+inline float stormGap(bool fast)
+{
+    return fast ? .78f : .92f;
+}
 inline bool hovers(int kind)
 {
     return kind == Flyer || kind == Drone;
@@ -129,15 +142,31 @@ inline int toughness(int kind)
 {
     return kind == Demon ? bossLife : kind == Brute ? 5 : kind == Patrol || kind == Drone || kind == Runner ? 2 : 1;
 }
-// The Oni King's attacks, in the order he repeats them.
+// The Oni King's attacks. He repeats the calm ones in this order until he rages.
 enum Assault
 {
     Volley,
     Upslash,
     Rush,
-    Pillars,
-    Assaults
+    Storm,
+    Assaults,
+    Cutline = Assaults
 };
+inline constexpr Assault rageOrder[] = {Cutline, Rush, Storm, Cutline, Volley, Upslash};
+// He rages from 30% of his health down. The roar keeps him from harm, so the cutline always follows it.
+constexpr int rageLife = bossLife * 3 / 10;
+constexpr float roarTime = 1.2f;
+// The cutline is one cut across the whole arena, at the waist of a ninja who stands. He gathers for
+// cutLead, settles its height cutLock before it, and its front then runs outwards on both sides.
+constexpr float cutLead = 1.35f, cutLock = .42f, cutTime = .85f, cutSpeed = 1050, waist = 29;
+// The arrow storm comes in waves. Each wave marks lanes, one of them at the ninja, and its first arrow
+// strikes rainLead later. rainHalf is how far arrows stray from the middle of their lane.
+constexpr float rainLead = .68f, rainSpread = .3f, rainSpeed = 640, rainHalf = 18, laneGap = 136, rainTilt = .24f;
+constexpr float emberTime = 1.7f;
+inline float stormTime(bool fast)
+{
+    return (stormWaves(fast) - 1) * stormGap(fast) + rainLead + rainSpread;
+}
 // Seconds the Oni King is helpless after a charge, and the ninja after being caught by his landing.
 constexpr float stunTime = 2;
 // After landing the ground shakes for quakeTime, and only the first quakeHit of it can stun.
@@ -259,6 +288,15 @@ struct Mark
     float x, y, size, born;
     int kind;
 };
+// A burning arrow of the storm. ttl runs down to 0 when it strikes the floor at x, and on while it burns there.
+struct Arrow
+{
+    float x, tilt, ttl;
+};
+struct Lane
+{
+    float x, tilt, ttl;
+};
 struct Jewel
 {
     float x, y;
@@ -291,6 +329,13 @@ struct Run
           iframe = 0, shake = 0, stop = 0, banner = 0, delay = 0;
     // daze is the ninja's stun. quake is the landing shock, centred on quakeX.
     float daze = 0, quake = 0, quakeX = 0;
+    Arrow arrows[240]{};
+    Lane lanes[28]{};
+    int arrowId = 0, laneId = 0;
+    // roar is the time left of the Oni King's roar. level is the ledge that the ninja last stood on, which
+    // sets cutY, the height of the cutline. cutR is how far its front is from cutX. gloom darkens the sky.
+    bool enraged = false;
+    float roar = 0, level = 0, cutX = 0, cutY = 0, cutR = 0, cutAge = 9, gloom = 0;
     // sheathed goes from 0 when a slash ends to 1 when the sword is back in its scabbard.
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
     float sheathed = 1, flip = 0;
@@ -376,6 +421,13 @@ struct Run
             q.ttl = 0;
         for (auto &q : blasts)
             q.ttl = 0;
+        for (auto &q : arrows)
+            q.ttl = -9;
+        for (auto &q : lanes)
+            q.ttl = 0;
+        enraged = false;
+        roar = cutR = gloom = 0;
+        cutAge = 9;
         for (auto &q : crows)
             q.live = false;
         flock = 3 + random() * 3;
@@ -430,6 +482,7 @@ struct Run
         x = q.x + (save ? 40 : 76);
         y = q.y;
         floorId = safeFloor = save;
+        level = y;
         cam = bound(x - 185, 0, end - 640);
         air = face = 1;
         airDash = true;
@@ -799,6 +852,142 @@ struct Run
         burst(b.x - 26, b.y, 20, 0xd1e4fe, 170);
         burst(b.x + 26, b.y, 20, 0x8f86b5, 200);
         sound(Clash);
+        // The arrows still burning in the floor are blown out.
+        for (auto &a : arrows)
+            if (a.ttl < 0)
+                a.ttl = low(a.ttl, .35f - emberTime);
+    }
+    Assault assault(const Enemy &b) const
+    {
+        return enraged ? rageOrder[b.pattern % int(sizeof rageOrder / sizeof *rageOrder)]
+                       : Assault(b.pattern % Assaults);
+    }
+    // One wave of the storm. Every other wave slants the other way.
+    void wave(int n)
+    {
+        const float tilt = n % 2 ? -rainTilt : rainTilt;
+        for (int k = -5; k <= 5; ++k)
+        {
+            const float middle = x + k * laneGap;
+            if (middle < -30 || middle > 670)
+                continue;
+            lanes[laneId++ % 28] = {middle, tilt, rainLead + rainSpread};
+            for (int j = 0; j < 7; ++j)
+                arrows[arrowId++ % 240] = {middle + (random() * 2 - 1) * rainHalf, tilt,
+                                           rainLead + rainSpread * (j + random()) / 7};
+        }
+    }
+    void rain()
+    {
+        bool struck = false;
+        const float floor = plats[0].y, top = y - (crouch ? 22 : 42);
+        for (auto &q : lanes)
+            q.ttl -= dt;
+        for (auto &q : arrows)
+        {
+            if (q.ttl <= -emberTime)
+                continue;
+            const float before = q.ttl;
+            q.ttl -= dt;
+            if (before <= 0)
+                continue;
+            const float ux = sine(q.tilt), uy = cosine(q.tilt), far = high(q.ttl, 0) * rainSpeed;
+            for (float d = far; d < far + 30; d += 7)
+                if (mag(q.x - ux * d - x) < 8 && floor - uy * d > top && floor - uy * d < y)
+                    hurt();
+            // They burn straight through the ledges, so nobody can shelter under one.
+            for (int i = 1; i < np; ++i)
+            {
+                const float up = (floor - plats[i].y) / uy, a = q.x - ux * up;
+                if (before * rainSpeed > up && far <= up && a > plats[i].x && a < plats[i].x + plats[i].w)
+                    burst(a, plats[i].y, 2, 0xffa52e, 90);
+            }
+            if (q.ttl <= 0)
+            {
+                struck = struck || int(&q - arrows) % 7 == 0;
+                burst(q.x, floor - 3, 3, int(&q - arrows) % 2 ? 0xffcf4d : 0xff5a2a, 130);
+                if (int(&q - arrows) % 7 == 3)
+                    mark(q.x, floor + 6, 30, 0);
+                shake = high(shake, 3.5f);
+            }
+        }
+        if (struck)
+            sounds |= muted ? 0 : 1 << Rainfall;
+    }
+    void rouse(Enemy &b)
+    {
+        enraged = true;
+        roar = roarTime;
+        b.pattern = 0;
+        b.attack = b.stun = b.wait = quake = 0;
+        b.clock = cutLead;
+        b.dir = sign(x - b.x);
+        // His roar blows everything he has in the air apart.
+        for (auto &q : shots)
+            if (q.ttl > 0)
+            {
+                burst(q.x, q.y, 5, 0xff663f, 110);
+                q.ttl = 0;
+            }
+        for (auto &q : crows)
+            if (q.live)
+            {
+                burst(q.x, q.y, 12, 0x8f86b5, 150);
+                q.live = false;
+            }
+        for (auto &q : arrows)
+            q.ttl = -emberTime;
+        for (auto &q : lanes)
+            q.ttl = 0;
+        mark(b.x, b.y, 70, 1);
+        shake = 14;
+        stop = .09f;
+        burst(b.x, b.y - 60, 46, 0xff354b, 330);
+        burst(b.x, b.y - 60, 24, 0xfff0d0, 250);
+        sound(Roar);
+    }
+    void cutline(Enemy &b)
+    {
+        if (b.attack > 0)
+        {
+            b.attack -= dt;
+            cutR += cutSpeed * dt;
+            // The line is thin: a crouching ninja is under it, and a jumping one over it.
+            if (mag(mag(x - cutX) - cutR) < 14 && y - 3 > cutY - 4 && y - (crouch ? 22 : 44) < cutY + 4)
+                hurt();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                const float a = cutX + side * cutR;
+                if (a > 0 && a < 640)
+                    burst(a, cutY, 1, random() < .5f ? 0xff354b : 0xfff0d0, 150);
+            }
+            if (b.attack <= 0)
+            {
+                b.clock = 1.05f;
+                b.pattern++;
+            }
+            return;
+        }
+        const float before = b.clock;
+        b.clock -= dt;
+        if (b.clock > cutLock)
+        {
+            b.dir = sign(x - b.x);
+            cutY = level - waist;
+        }
+        if (before > cutLock && b.clock <= cutLock)
+            sound(Warning);
+        if (b.clock <= 0)
+        {
+            b.attack = cutTime;
+            cutX = b.x;
+            cutR = 24;
+            cutAge = 0;
+            shake = high(shake, 11);
+            stop = .07f;
+            burst(b.x + b.dir * 40, cutY, 30, 0xfff0d0, 300);
+            sound(Moonsplit);
+        }
     }
     // The shock runs through the whole arena, so only a ninja in the air escapes it.
     void tremor(Enemy &b)
@@ -815,10 +1004,22 @@ struct Run
     }
     void boss(Enemy &b)
     {
+        // He fights faster from half health, and rages from 30%.
         const bool rage = b.hp <= bossLife / 2;
-        const int type = b.pattern % Assaults;
         if (quake > 0)
             tremor(b);
+        if (!enraged && b.hp <= rageLife && b.vault <= 0)
+            rouse(b);
+        const int type = assault(b);
+        if (roar > 0)
+        {
+            // The force of it pushes the ninja out of his reach.
+            roar -= dt;
+            shake = high(shake, 5);
+            if (mag(x - b.x) < 150)
+                x = bound(x + sign(x - b.x) * 190 * dt, 12, end - 12);
+            return;
+        }
         if (b.stun > 0)
         {
             b.stun -= dt;
@@ -835,6 +1036,11 @@ struct Run
                 hurt();
             if (b.vault <= 0)
                 land(b);
+            return;
+        }
+        if (type == Cutline)
+        {
+            cutline(b);
             return;
         }
         if (b.attack > 0)
@@ -867,13 +1073,14 @@ struct Run
             }
             else
             {
-                for (int k = -2; k <= 2; ++k)
-                    if (mag(x - b.target - k * 136) < 23)
-                        hurt();
+                // rain() moves the arrows and hits with them.
+                if (b.wait < stormWaves(rage) && stormTime(rage) - b.attack >= b.wait * stormGap(rage))
+                    wave(int(b.wait++));
             }
             if (b.attack <= 0)
             {
                 b.clock = rage ? 1.05f : 1.43f;
+                b.wait = 0;
                 if (type == Rush)
                 {
                     b.stun = stunTime;
@@ -909,7 +1116,7 @@ struct Run
                 b.clock += dt;
             }
             if (b.clock - dt <= .6f)
-                sound(Warning);
+                sound(type == Storm ? Loose : Warning);
         }
         if (b.clock <= 0)
         {
@@ -929,9 +1136,8 @@ struct Run
                 b.attack = 1.03f;
             else
             {
-                b.attack = .26f;
-                shake = 4;
-                sound(Clash);
+                b.attack = stormTime(rage);
+                shake = high(shake, 4);
             }
         }
     }
@@ -977,7 +1183,9 @@ struct Run
     }
     void flyCrows()
     {
-        flock -= dt;
+        // None set out while the sky is dark for one of the Oni King's great attacks.
+        if (gloom <= 0)
+            flock -= dt;
         if (flock <= 0)
         {
             const bool shrine = stage == EclipseShrine;
@@ -1038,6 +1246,7 @@ struct Run
     }
     void foes()
     {
+        rain();
         flyCrows();
         if (mode != Running)
             return;
@@ -1054,6 +1263,13 @@ struct Run
             if (b.lastHit != swings && cone(dx, cy - chest(), b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
             {
                 b.lastHit = swings;
+                if (b.kind == Demon && roar > 0)
+                {
+                    burst(b.x, cy, 8, 0x75edff, 156);
+                    sound(Clash);
+                    boss(b);
+                    continue;
+                }
                 b.hp--;
                 b.flash = .115f;
                 clash(b.x, cy);
@@ -1077,7 +1293,7 @@ struct Run
             {
                 boss(b);
                 // He is safe to touch while stunned, so the ninja can get close.
-                if (b.vault <= 0 && b.stun <= 0 && mag(x - b.x) < 34 && y > 216)
+                if (b.vault <= 0 && b.stun <= 0 && roar <= 0 && mag(x - b.x) < 34 && y > 216)
                     hurt();
                 continue;
             }
@@ -1330,6 +1546,7 @@ struct Run
             }
             y = top;
             floorId = i;
+            level = top;
             if (q.type != 3)
                 safeFloor = i;
             vy = 0;
@@ -1418,6 +1635,12 @@ struct Run
             }
         for (auto &q : blasts)
             q.ttl -= step;
+        cutAge += step;
+        const Enemy &b = enemies[0];
+        const bool dark = stage == EclipseShrine && b.hp > 0 && b.vault <= 0 && b.stun <= 0 &&
+                          (roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
+                           (assault(b) == Storm && (b.attack > 0 || b.clock < .6f)));
+        gloom = bound(gloom + (dark ? 3.2f : -1.6f) * step, 0, 1);
     }
     void update(float seconds, int keys, int taps, float mouseX, float mouseY)
     {
@@ -1496,6 +1719,9 @@ struct Run
     void ninja(float px, float py);
     void oniKing(const Enemy &v, float a, float b, bool warn);
     void dizzy(float a, float b);
+    void army();
+    void arrowRain();
+    void cutlineArt(const Enemy &v, float a, float b);
     void overlay();
     void devPanel();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,
