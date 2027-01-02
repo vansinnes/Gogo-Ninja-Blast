@@ -2,17 +2,19 @@
 
 Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and press **F6** with Main.tscn open, or **F5** to launch the project. The GDExtension libraries for Windows and Linux are bundled. On first opening the project, let Godot finish importing the art and audio.
 
-| Input | Action |
-| --- | --- |
-| A / D or arrow keys | Move |
-| Space or W | Jump / double jump |
-| Mouse and left click | Aim and slash. Hold to chain slashes |
-| S or Down | Crouch. Move while crouched to sneak |
-| Shift | Dash |
-| P or Escape | Pause |
-| H | Controls |
-| M / F | Sound / fullscreen |
-| G | Graphics: classic, light or full |
+| Keyboard and mouse | Controller | Action |
+| --- | --- | --- |
+| A / D or arrow keys | Left stick or D-pad | Move |
+| Space or W | A or LB | Jump / double jump |
+| Mouse and left click | Right stick, and X, RB or RT | Aim and slash. Hold to chain slashes |
+| S or Down | Down | Crouch. Move while crouched to sneak |
+| Shift | B or LT | Dash |
+| P or Escape | Menu (Start) | Pause |
+| H | View (Back) | Controls |
+| M / F | | Sound / fullscreen |
+| G | | Graphics: classic, light or full |
+
+Plug in a controller at any time and press a button. The game uses whatever you touched last, so there is nothing to set. Buttons go by their place, so A is Cross on a PlayStation controller and B on a Nintendo one, and the Controls screen shows the names for yours. Leave the right stick alone and he slashes the way he moves or looks, or up, or down in the air. In menus, pick with the left stick or D-pad, confirm with A and go back with B. The game pauses if the controller disconnects.
 
 **G** works at any time, and the game remembers your choice:
 
@@ -58,7 +60,7 @@ Three enemies join the patrols, throwers and fliers:
 
 ## Edit or build
 
-`Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
+`Main.tscn` and `main.gd` handle input and sound in Godot. The controller buttons are in `PAD_BUTTONS` and `PAD_AXES` at the top of `main.gd`. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
 
 `tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::pose` in `native/Paint.h` picks the frames and `Run::ninja` moves his sword arm. His scarf is not in the frames: `native/Scarf.h` moves it like cloth, with weight, momentum and air drag.
 

@@ -77,6 +77,14 @@ enum Key
     Down = 4096,
     Dev = 8192
 };
+// What the player holds, for the names of the buttons on screen.
+enum Pad
+{
+    NoPad,
+    XboxPad,
+    PlayStationPad,
+    NintendoPad
+};
 enum Mode
 {
     Title,
@@ -312,6 +320,9 @@ struct Quad
 struct Run
 {
     Mode mode = Title, prev = Title;
+    int pad = NoPad, pauseRow = 0;
+    // Where the right stick points, or zero while it is at rest.
+    float stickX = 0, stickY = 0;
     int stage = 0, choice = 0, sounds = 0, held = 0, pressed = 0, queued = 0;
     bool muted = false, fullscreen = false;
     float mx = 320, my = 180, lastMx = -1, lastMy = -1, acc = 0, time = 0, world = 0, elapsed = 0;
@@ -634,28 +645,41 @@ struct Run
             if (pressed & Back)
             {
                 mode = Paused;
+                pauseRow = 0;
                 sound(Menu);
             }
             else if (pressed & Help)
             {
                 prev = Paused;
+                pauseRow = 0;
                 mode = Instructions;
             }
         }
         else if (mode == Paused)
         {
-            if ((pressed & (Back | Confirm | Jump)) || (click && inside(230, 151, 180, 31)))
+            if (mx != lastMx || my != lastMy)
+                for (int i = 0; i < 3; ++i)
+                    if (inside(230, 151.f + i * 36, 180, 31))
+                        pauseRow = i;
+            // Jump also resumes, but on a controller it is the button that confirms.
+            if (pressed & (Up | Down))
+            {
+                pauseRow = (pauseRow + (pressed & Up ? 2 : 1)) % 3;
+                sound(Menu);
+            }
+            else if ((pressed & Back) || (ok && pauseRow == 0) || (!ok && (pressed & Jump)) ||
+                     (click && inside(230, 151, 180, 31)))
             {
                 mode = Running;
                 clickBlocked = click;
                 sound(Menu);
             }
-            else if ((pressed & Help) || (click && inside(230, 187, 180, 31)))
+            else if ((pressed & Help) || (ok && pauseRow == 1) || (click && inside(230, 187, 180, 31)))
             {
                 prev = Paused;
                 mode = Instructions;
             }
-            else if ((pressed & Restart) || (click && inside(230, 223, 180, 31)))
+            else if ((pressed & Restart) || (ok && pauseRow == 2) || (click && inside(230, 223, 180, 31)))
             {
                 mode = Title;
                 choice = 0;
@@ -1651,6 +1675,21 @@ struct Run
                            (assault(b) == Storm && (b.attack > 0 || b.clock < .6f)));
         gloom = bound(gloom + (dark ? 3.2f : -1.6f) * step, 0, 1);
     }
+    // A controller aims with the right stick. At rest, the sword follows the way he moves, or looks.
+    void padAim(float &dx, float &dy) const
+    {
+        dx = stickX * 60;
+        dy = stickY * 60;
+        if (dx * dx + dy * dy > 4)
+            return;
+        dx = float(int((held & Right) != 0) - int((held & Left) != 0));
+        // Down crouches on the ground, so it only aims in the air.
+        dy = float(int((held & Down) && floorId < 0) - int((held & Up) != 0));
+        if (dx == 0 && dy == 0)
+            dx = float(face);
+        dx *= 60;
+        dy *= 60;
+    }
     void update(float seconds, int keys, int taps, float mouseX, float mouseY)
     {
         float frame = bound(seconds, 0, .075f);
@@ -1706,6 +1745,8 @@ struct Run
             iframe -= dt;
             effects(dt);
             float dx = mx + cam - x, dy = my - chest() - viewDrop();
+            if (pad)
+                padAim(dx, dy);
             if (daze <= 0 && dx * dx + dy * dy > 4)
                 aim = angle(dy, dx);
             if (daze <= 0 && mag(dx) > 2)
