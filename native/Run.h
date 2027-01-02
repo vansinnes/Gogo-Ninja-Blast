@@ -359,6 +359,13 @@ struct Crow
     int dir;
     bool live, locked;
 };
+// Lightning from the tornado to something it hit.
+struct Zap
+{
+    float x, y, ttl;
+    int art;
+    float power;
+};
 struct Blast
 {
     float x, y, ttl, radius;
@@ -437,6 +444,11 @@ struct Run
     // it strikes again, and furyGlow how long the word that it is ready still shows.
     int fury = 0, saveFury = 0;
     float whirl = 0, whirlBeat = 0, furyBuffer = 0, furyGlow = 0;
+    // Its lightning strikes whatever it hits. discharge is the time since the last of it ran out of him, at dischargeX.
+    Zap zaps[10]{};
+    int zapId = 0;
+    bool whirlFlash = false; // whether it lights the sky
+    float discharge = 9, dischargeX = 0, dischargeY = 0;
     // landed is the time left of his landing pose.
     float landed = 0;
     // The tails of his scarf, in the world, and the knot they hang from, measured from between his feet.
@@ -541,6 +553,9 @@ struct Run
         score = saveScore;
         fury = saveFury;
         whirl = furyBuffer = furyGlow = 0;
+        discharge = 9;
+        for (auto &q : zaps)
+            q.ttl = 0;
         for (auto &q : shots)
             q.ttl = 0;
         for (auto &q : sparks)
@@ -839,6 +854,7 @@ struct Run
         if (mode != Running)
             return;
         mode = Dead;
+        whirl = 0;
         deaths++;
         delay = .5f;
         sound(Death);
@@ -1321,6 +1337,8 @@ struct Run
         shake = high(shake, 2);
         // The tornado hits too often to halt the game each time.
         stop = whirl > 0 ? 0 : .033f;
+        if (whirl > 0)
+            zap(a, b);
         sound(Clash);
         burst(a, b, 10, 0xffec94, 156);
         score += 40;
@@ -1578,6 +1596,8 @@ struct Run
                     q.ttl = 0;
                     score += 25;
                     burst(q.x, q.y, 9, 0x68faff);
+                    if (whirl > 0)
+                        zap(q.x, q.y);
                     sound(Clash);
                     if (q.rocket)
                         explode(q.x, q.y, wideBlast);
@@ -1867,6 +1887,9 @@ struct Run
         for (auto &q : blasts)
             q.ttl -= step;
         cutAge += step;
+        discharge += step;
+        for (auto &q : zaps)
+            q.ttl -= step;
         sky.age += step;
         sky.farAge += step;
         const Enemy &b = enemies[0];
@@ -2005,6 +2028,10 @@ struct Run
     void spin();
     bool swept(float dx, float dy, float extra) const;
     void slain();
+    void zap(float a, float b);
+    void flashSky();
+    float whirlLight() const;
+    void whirlBolts(float offset);
     void tornado(float px, float py, bool front);
     void furyBar();
     float skyLight() const;

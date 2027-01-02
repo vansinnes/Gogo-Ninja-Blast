@@ -35,6 +35,15 @@ rush = noise(n, 800, 3600) * (.25 + .75 * np.clip(np.sin(turns), 0, 1)**2)
 rumble = noise(n, 35, 120)
 steel = sum(a * np.sin(2 * np.pi * f * T) for f, a in ((2630, .5), (3910, .35), (5480, .2))) * np.clip(np.sin(turns + 1), 0, 1)**8
 x = np.tanh(1.1 * howl + .9 * rush + .9 * rumble + .1 * steel)
+# Lightning crackles through it: bursts of tiny sharp snaps, most of them where the blades pass.
+snaps = np.zeros(n)
+for at in np.sort(rng.uniform(.02, 2.05, 26)):
+    for k in range(rng.integers(3, 9)):
+        i = int((at + k * rng.uniform(.004, .011)) * S)
+        m = min(n - i, int(.02 * S))
+        snaps[i:i + m] += rng.normal(size=m) * np.exp(-np.arange(m) / S * rng.uniform(350, 900)) * rng.uniform(.3, 1)
+hum = np.sign(np.sin(2 * np.pi * 100 * T)) * noise(n, 300, 2500) * .25
+x = .8 * x + .55 * np.clip(snaps, -1.4, 1.4) + hum
 x *= np.minimum(T / .09, 1) * np.clip((T[-1] - T) / .45, 0, 1)**1.5
 save(27, x, .6)
 
