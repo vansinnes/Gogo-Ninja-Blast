@@ -223,6 +223,8 @@ constexpr float bodyHalf = 10, bodyTall = 40, climbSpeed = 240, climbTime = .2f,
 constexpr float kickSpeed = 240, kickLift = 390, kickLoss = 95, kickLock = .15f, wallGrace = .1f;
 // How far below the top of a wall his hands still reach it, and pull him up.
 constexpr float vaultReach = 14;
+// How high above his feet his blade enters the wall while he slides.
+constexpr float bladeHeight = 44;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -416,7 +418,7 @@ struct Run
     {
         int frame, side;
         float spin;
-        bool armed;
+        bool armed, stuck; // stuck: his blade is in the wall he slides down
     };
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;

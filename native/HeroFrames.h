@@ -21,23 +21,29 @@ enum Move
     Dash = 43,
     Flip = 45,
     Unfold = 61,
-    IdleCut = 64,
-    RunCut = 72,
-    AirCut = 84,
-    CrouchCut = 89,
-    SneakCut = 93,
-    StrikeCut = 101,
-    LandCut = 104,
+    Climb = 64,
+    Slide = 72,
+    Kick = 76,
+    IdleCut = 78,
+    RunCut = 86,
+    AirCut = 98,
+    CrouchCut = 103,
+    SneakCut = 107,
+    StrikeCut = 115,
+    LandCut = 118,
+    ClimbCut = 121,
+    SlideCut = 129,
+    KickCut = 133,
 };
 // Degrees from the aim to the blade in each frame of Trail.
 inline constexpr float heads[] = {-28, 20, 46, 55, 58, 60};
-inline constexpr Tile Dot = {0, 1044, 18, 18};
-inline constexpr Tile Katana = {0, 1062, 112, 24};
-inline constexpr Tile Hilt = {112, 1062, 28, 24};
-inline constexpr Tile Scabbard = {140, 1062, 100, 24};
-inline constexpr Tile UpperArm = {240, 1062, 40, 24};
-inline constexpr Tile Forearm = {280, 1062, 40, 24};
-inline constexpr Tile Trail = {0, 1086, 300, 300};
+inline constexpr Tile Dot = {0, 1392, 18, 18};
+inline constexpr Tile Katana = {0, 1410, 112, 24};
+inline constexpr Tile Hilt = {112, 1410, 28, 24};
+inline constexpr Tile Scabbard = {140, 1410, 100, 24};
+inline constexpr Tile UpperArm = {240, 1410, 40, 24};
+inline constexpr Tile Forearm = {280, 1410, 40, 24};
+inline constexpr Tile Trail = {0, 1434, 300, 300};
 // Where each frame has the sword shoulder, the top of the back and the scarf's knot, from between his feet, and
 // the angle that his scabbard hangs at.
 struct Joints
@@ -109,6 +115,20 @@ inline constexpr Joints joints[] = {
     {7.33f, -55.06f, -15.49f, -70.06f, 7.78f, -62.48f, 1.19f},
     {-1.84f, -54.15f, -28.86f, -41.25f, -7.46f, -59.00f, 0.03f},
     {0.44f, -58.95f, -25.62f, -58.20f, -3.71f, -65.12f, 0.63f},
+    {-6.71f, -53.56f, -13.34f, -58.17f, -10.95f, -59.67f, 1.03f},
+    {-6.71f, -52.60f, -13.34f, -57.21f, -10.95f, -58.71f, 1.01f},
+    {-6.71f, -54.49f, -13.34f, -59.10f, -10.95f, -60.60f, 1.06f},
+    {-6.71f, -55.45f, -13.34f, -60.06f, -10.95f, -61.56f, 1.10f},
+    {-6.71f, -53.56f, -13.34f, -58.17f, -10.95f, -59.67f, 1.03f},
+    {-6.71f, -52.60f, -13.34f, -57.21f, -10.95f, -58.71f, 1.01f},
+    {-6.71f, -54.49f, -13.34f, -59.10f, -10.95f, -60.60f, 1.06f},
+    {-6.71f, -55.45f, -13.34f, -60.06f, -10.95f, -61.56f, 1.10f},
+    {-16.60f, -47.84f, -24.24f, -50.44f, -22.35f, -52.55f, 0.83f},
+    {-16.60f, -47.14f, -24.24f, -49.74f, -22.35f, -51.85f, 0.81f},
+    {-16.60f, -47.84f, -24.24f, -50.44f, -22.35f, -52.55f, 0.83f},
+    {-16.60f, -48.54f, -24.24f, -51.14f, -22.35f, -53.25f, 0.85f},
+    {8.01f, -59.13f, -8.44f, -65.65f, 5.99f, -66.29f, 0.91f},
+    {7.61f, -63.09f, -3.38f, -68.98f, 4.74f, -69.94f, 1.01f},
     {-0.18f, -61.13f, -7.12f, -65.27f, -4.83f, -66.93f, 1.24f},
     {-0.00f, -60.49f, -6.90f, -64.68f, -4.60f, -66.33f, 1.23f},
     {0.07f, -60.22f, -6.81f, -64.44f, -4.50f, -66.08f, 1.23f},
@@ -152,5 +172,19 @@ inline constexpr Joints joints[] = {
     {4.95f, -44.44f, -12.00f, -50.96f, 2.93f, -51.59f, 0.84f},
     {3.51f, -51.39f, -3.94f, -57.08f, 0.40f, -58.14f, 1.00f},
     {1.65f, -57.98f, -4.90f, -62.71f, -2.47f, -64.16f, 1.17f},
+    {-6.71f, -53.56f, -13.34f, -58.17f, -10.95f, -59.67f, 1.03f},
+    {-6.71f, -52.60f, -13.34f, -57.21f, -10.95f, -58.71f, 1.01f},
+    {-6.71f, -54.49f, -13.34f, -59.10f, -10.95f, -60.60f, 1.06f},
+    {-6.71f, -55.45f, -13.34f, -60.06f, -10.95f, -61.56f, 1.10f},
+    {-6.71f, -53.56f, -13.34f, -58.17f, -10.95f, -59.67f, 1.03f},
+    {-6.71f, -52.60f, -13.34f, -57.21f, -10.95f, -58.71f, 1.01f},
+    {-6.71f, -54.49f, -13.34f, -59.10f, -10.95f, -60.60f, 1.06f},
+    {-6.71f, -55.45f, -13.34f, -60.06f, -10.95f, -61.56f, 1.10f},
+    {-16.60f, -47.84f, -24.24f, -50.44f, -22.35f, -52.55f, 0.83f},
+    {-16.60f, -47.14f, -24.24f, -49.74f, -22.35f, -51.85f, 0.81f},
+    {-16.60f, -47.84f, -24.24f, -50.44f, -22.35f, -52.55f, 0.83f},
+    {-16.60f, -48.54f, -24.24f, -51.14f, -22.35f, -53.25f, 0.85f},
+    {8.01f, -59.13f, -8.44f, -65.65f, 5.99f, -66.29f, 0.91f},
+    {7.61f, -63.09f, -3.38f, -68.98f, 4.74f, -69.94f, 1.01f},
 };
 } // namespace blast::hero

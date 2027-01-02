@@ -495,7 +495,10 @@ inline Run::Look Run::pose() const
 {
     const bool cutting = slash > 0, returning = !cutting && sheathed < 1, flipping = flip > 0;
     const bool moving = mag(vx) > 20;
-    const int side = cutting ? slashDir : flipping ? flipDir : face;
+    // For a moment after a kick he still stretches away from the wall.
+    const bool onWall = grip && floorId < 0, kicking = leapt && !onWall && floorId < 0 && kickTime > -.05f;
+    const bool stuck = onWall && !cutting && vy > 20;
+    const int side = cutting ? slashDir : flipping ? flipDir : onWall ? wallSide : kicking ? kickDir : face;
     const float spent = slashTime - slash;
 
     // Pick the frame. Those without the sword arm come in the same order.
@@ -512,6 +515,14 @@ inline Run::Look Run::pose() const
         else
             use(hero::Crouch, hero::CrouchCut, int(world * 4) % 4);
     }
+    else if (onWall && side != wallSide)
+        use(hero::Kick, hero::KickCut, 0); // He cuts at what is behind him, with a foot on the wall.
+    else if (onWall && vy > 20)
+        use(hero::Slide, hero::SlideCut, int(wallTime * 9) % 4);
+    else if (onWall)
+        use(hero::Climb, hero::ClimbCut, int(wallTime * 30) % 8);
+    else if (kicking && side == kickDir)
+        use(hero::Kick, hero::KickCut, kickTime > kickLock * .5f ? 0 : 1);
     else if (floorId < 0)
         use(hero::Air, hero::AirCut, vy < -230 ? 0 : vy < -60 ? 1 : vy < 90 ? 2 : vy < 330 ? 3 : 4);
     else if (moving)
@@ -538,15 +549,15 @@ inline Run::Look Run::pose() const
     }
     else if (dash > 0 && !cutting && !returning)
         frame = hero::Dash + int(world * 20) % 2;
-    const bool armed = cutting || (returning && !flipping && dash <= 0);
-    return {armed ? bare : frame, side, spin, armed};
+    const bool armed = cutting || stuck || (returning && !flipping && dash <= 0);
+    return {armed ? bare : frame, side, spin, armed, stuck};
 }
 // The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
 // Everything is placed as if he faced right, in art pixels from that point, and mirrored at the end.
 inline void Run::ninja(float px, float py)
 {
     const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
-    const auto [frame, side, spin, armed] = pose();
+    const auto [frame, side, spin, armed, stuck] = pose();
     const bool cutting = slash > 0, flipping = flip > 0;
     const float spent = slashTime - slash;
     const auto &at = hero::joints[frame];
@@ -581,7 +592,17 @@ inline void Run::ninja(float px, float py)
     constexpr float hold = 9, armLong = hero::upperArm + hero::foreArm - 2.f, degree = pi / 180;
     float handX = at.backX - alongX * hold, handY = at.backY - alongY * hold, theta = at.sling;
     bool inFront = false;
-    if (armed)
+    Tile blade = hero::Katana;
+    if (stuck)
+    {
+        // It trembles as it cuts through the wall, which hides the rest of it.
+        theta = -.62f + .025f * sine(world * 95);
+        handX = at.shoulderX + 5;
+        handY = at.shoulderY - 20;
+        blade.w = hero::grip + 4 + int((bodyHalf * 2 + 2 - handX) / cosine(theta) - hold);
+        inFront = true;
+    }
+    else if (armed)
     {
         // The pull goes up and back. Then the blade turns one way only: behind him, overhead and down
         // through the aim. The cut ends about parallel to the scabbard, so the return is one short move.
@@ -634,7 +655,7 @@ inline void Run::ninja(float px, float py)
         }
     }
     const auto sword = [&] {
-        part(hero::Katana, handX + cosine(theta) * hold, handY + sine(theta) * hold, hero::grip + 4, 12, theta);
+        part(blade, handX + cosine(theta) * hold, handY + sine(theta) * hold, hero::grip + 4, 12, theta);
     };
     if (armed && !inFront)
         sword();

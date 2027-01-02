@@ -333,6 +333,34 @@ def dashing():
             Pose((-2, -33), (-36, -15), (21, -13), (-21, -40), (-17, -52), lean=54, nod=-34, toes=(60, -8), tail=12)]
 
 
+# One stride up a wall, like STRIDE. The wall is WALL ahead of him, and a flat foot on it stands at SOLE.
+WALL, SOLE = 20, 13
+CLIMB = [(0, SOLE, -41, -78), (.16, SOLE, -32, -84), (.34, SOLE, -18, -84), (.5, SOLE - 1, -5, -62), (.62, -1, -3, -20),
+         (.76, -5, -19, -25), (.9, 5, -37, -58)]
+
+
+def climbing(i, n=8):
+    t = i / n
+    near, far = spline(CLIMB, t), spline(CLIMB, t + .5)
+    swing = cos(2 * pi * (t - .05))
+    bob = cos(4 * pi * (t - .1)) * 1.5
+    return Pose((-9, -33 + bob), near[:2], far[:2], (7 - 11 * swing, -60 + 11 * swing), (10 + 7 * swing, -63 - 12 * swing),
+                lean=13, nod=-22, toes=(near[2], far[2]), tail=3 + 2 * sin(4 * pi * t))
+
+
+def sliding(i, n=4):
+    """Both feet brake on the wall. The sword hand holds the blade that is stuck in it, above his head."""
+    b = sin(2 * pi * i / n)
+    return Pose((-13, -27 + .7 * b), (SOLE, -8), (SOLE, -31 + .4 * b), (4, -73 + .5 * b), (17, -50 + .5 * b), lean=-3, nod=4,
+                toes=(-72, -84), tail=-3 - 1.5 * b)
+
+
+def kicking():
+    """He faces away from the wall, which is now behind him."""
+    return [Pose((-1, -40), (-15, -19), (9, -33), (-14, -52), (19, -62), lean=32, nod=-18, toes=(74, 14), tail=8),
+            Pose((1, -43), (-22, -17), (14, -28), (-17, -54), (21, -66), lean=25, nod=-13, toes=(68, 18), tail=12)]
+
+
 def tucked(angle, open_up=0.):
     q = lambda a, b: mix(np.array(a, float), np.array(b, float), open_up)
     return Pose(q((-7, -37), (-2, -42)), q((0, -25), (-9, -17)), q((6, -26), (9, -24)), q((11, -36), (0, -42)),
@@ -346,9 +374,10 @@ POSES = {
     "Crouch": [crouched(i) for i in range(4)], "Sneak": [sneak(i) for i in range(8)], "Strike": strike(),
     "Dash": dashing(), "Flip": [tucked(2 * pi * i / SPINS) for i in range(SPINS)],
     "Unfold": [tucked(a, o) for a, o in ((.3, .6), (-.75, .35), (-.3, .7))],
+    "Climb": [climbing(i) for i in range(8)], "Slide": [sliding(i) for i in range(4)], "Kick": kicking(),
 }
 # These are drawn a second time without the sword arm, which the engine moves itself during a slash.
-SLASHING = ["Idle", "Run", "Air", "Crouch", "Sneak", "Strike", "Land"]
+SLASHING = ["Idle", "Run", "Air", "Crouch", "Sneak", "Strike", "Land", "Climb", "Slide", "Kick"]
 
 
 DOTS = 8
