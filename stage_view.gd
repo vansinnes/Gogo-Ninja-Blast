@@ -12,6 +12,9 @@ const STRIDE := 12
 # Sprite-sheet tiles the lighting treats specially. They match native/Sprites.h.
 const GLOW := Vector2(503, 119)
 const ARC := Vector2(712, 185)
+# The ninja's texture, and how wide the tiles of his slash are. They match native/HeroFrames.h.
+const HERO_SHEET := 6.0
+const TRAIL := 300.0
 const WALLS := Rect2(1100, 185, 390, 160)
 const MOSS := Rect2(1198, 185, 96, 160)
 # How wide the glow behind the boss is, in native/Paint.h. No other glow has this size.
@@ -471,6 +474,10 @@ func tile_at(i: int) -> Vector2:
 func is_text(tile: Vector2) -> bool:
 	return tile.x >= FONT.x and tile.x < FONT_END.x and tile.y >= 0.0 and tile.y < FONT_END.y
 
+# The ninja's slash, or an enemy's.
+func is_slash(i: int) -> bool:
+	return tile_at(i) == ARC or (commands[i + 11] == HERO_SHEET and commands[i + 8] == TRAIL)
+
 func area(i: int) -> Rect2:
 	return Rect2(commands[i], commands[i + 1], absf(commands[i + 2]), commands[i + 3])
 
@@ -495,7 +502,7 @@ func paint_lights(item: CanvasItem) -> void:
 			# The boss's wide aura hangs behind him. At full strength it would dye his armour.
 			var aura := commands[i + 2] == AURA
 			paint_light(item, area(i), 1.5 if aura else 2.4, tint_of(commands, i), 0.16 if aura else 0.85)
-		elif tile == ARC:
+		elif is_slash(i):
 			paint_light(item, area(i), 1.1, slash_light(i), 0.22)
 		elif WALLS.has_point(tile) and tile.y == WALLS.position.y and commands[i + 3] > 89.0:
 			var tint: Color = LOOKS[stage].window
@@ -508,7 +515,7 @@ func paint_halos(item: CanvasItem) -> void:
 		var tile := tile_at(i)
 		if tile == GLOW:
 			paint_light(item, area(i), 1.6, tint_of(commands, i), 0.75)
-		elif tile == ARC:
+		elif is_slash(i):
 			paint_light(item, area(i), 1.1, slash_light(i), 0.25)
 
 # The ninja's slash is white in the art's own blue. Enemies tint theirs.

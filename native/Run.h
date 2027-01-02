@@ -29,6 +29,10 @@ inline float angle(float y, float x)
 {
     return std::atan2(y, x);
 }
+inline float root(float v)
+{
+    return std::sqrt(v);
+}
 #endif
 constexpr int bossLife = 42;
 constexpr float pi = 3.14159265f, dt = 1.f / 120;
@@ -179,9 +183,11 @@ constexpr float flySpeed = 200;
 constexpr float crowWarning = .85f, crowLock = .42f, crowHigh = 39, crowLow = 13;
 // How far ahead a crow looks for buildings, and the least distance it gives the ninja to see it coming.
 constexpr float crowSight = 70, crowNotice = 260;
-// Each slash draws the sword for drawTime, then swings it for the rest of slashTime. It is back in its
-// scabbard before the next slash while the button is held, and after the longer sheatheTime otherwise.
-constexpr float slashTime = .146f, slashGap = .218f, drawTime = .046f, sheatheTime = .26f;
+// Each slash pulls the sword out for pullTime and whips it overhead until cutStart. The cut fills the rest of
+// slashTime, and only the cut hits. The sword is back on his back before the next slash while
+// the button is held, and after the longer sheatheTime otherwise.
+constexpr float slashTime = .18f, slashGap = .218f, pullTime = .025f, cutStart = .04f, sheatheTime = .25f;
+constexpr float landTime = .13f;
 constexpr float flipTime = .6f;
 constexpr int flipTurns = 2;
 struct Strip
@@ -333,7 +339,9 @@ struct Run
     // sheathed goes from 0 when a slash ends to 1 when the sword is back in its scabbard.
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
     float sheathed = 1, flip = 0;
-    int flipDir = 1;
+    int flipDir = 1, slashDir = 1;
+    // landed is the time left of his landing pose, and drift the angle that his scarf has settled at.
+    float landed = 0, drift = -.6f;
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
     // The dev menu freezes the game while it is open. Its switches stay as they are when it closes.
@@ -480,7 +488,7 @@ struct Run
         airDash = true;
         crouch = false;
         vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = shake = stop = delay = 0;
-        daze = quake = flip = 0;
+        daze = quake = flip = landed = 0;
         sheathed = 1;
         // Guards can stand close to where a stage starts, so the ninja begins with a moment of safety.
         iframe = 1.5f;
@@ -823,7 +831,7 @@ struct Run
     bool cone(float dx, float dy, float reach)
     {
         float distance = dx * dx + dy * dy, dot = dx * cosine(swingAim) + dy * sine(swingAim);
-        return slash > 0 && distance < reach * reach &&
+        return slash > 0 && slash <= slashTime - cutStart && distance < reach * reach &&
                (distance < 350 || (dot > 0 && dot * dot > distance * .126f));
     }
     // One wave of the volley, aimed at where the ninja is now.
@@ -1483,6 +1491,8 @@ struct Run
                 slash = slashTime;
                 lock = slashGap;
                 sheathed = 0;
+                slashDir = cosine(aim) < 0 ? -1 : 1;
+                flip = 0;
                 swings++;
                 sound(Swipe);
             }
@@ -1530,7 +1540,10 @@ struct Run
                 plats[i + 1].top(x) <= top)
                 continue;
             if (vy > 200)
+            {
                 burst(x, y, 5, 0xd1e4fe, 62);
+                landed = landTime;
+            }
             y = top;
             floorId = i;
             level = top;
@@ -1677,6 +1690,9 @@ struct Run
             if (slash <= 0)
                 sheathed = low(1, sheathed + dt / ((held & Cut) ? slashGap - slashTime : sheatheTime));
             flip -= dt;
+            landed -= dt;
+            // The scarf streams against his movement and droops when he is slow.
+            drift += (bound(angle(vy * .6f - 75, high(vx * face, 0) + 90), -1.15f, .9f) - drift) * dt * 11;
             lock -= dt;
             dash -= dt;
             cool -= dt;
