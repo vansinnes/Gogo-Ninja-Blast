@@ -175,6 +175,9 @@ void fragment() {
 	float lit = exp(-outside / 16.0) * step(1.0, rim);
 	vec3 night = vec3(0.5, 0.13, 0.2) * dot(color, vec3(0.3, 0.55, 0.15));
 	color = mix(color, mix(night, color * vec3(1.15, 0.8, 0.8), lit), gloom * 0.9);
+	// A haunted graveyard: what was pink burns green, and the rest is darker and greyer.
+	vec3 grave = vec3(color.r * 0.1 + color.g * 0.5, color.r * 0.8 + color.g * 0.1, color.b * 0.3 + color.r * 0.16);
+	color = mix(color, mix(vec3(luma(grave)), grave, 0.72 + 0.28 * lit) * (0.56 + 0.44 * lit), haunt);
 	float quiet = mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y - sink.y));
 	COLOR = vec4(color * mix(quiet, 1.0, exp(-outside / 18.0) * step(1.0, rim)), 1.0);
 }

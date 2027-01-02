@@ -19,8 +19,10 @@ const FULLSCREEN := 1024
 const STORY := 1 << 20
 # What skips the story when it is held: jump, slash, confirm or pause.
 const SKIP := 4 | SLASH | CONFIRM | PAUSE
-# The long sounds of the boss's entrance, which stop when it is skipped.
-const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19]
+# The boss has risen from the dead, which has its own music.
+const UNDEAD_FLAG := 1 << 43
+# The long sounds of the boss's entrance and of his return from the dead, which stop when those are skipped.
+const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19, 29, 30]
 const COMMAND_SIZE := 12
 # What the menus ask for, shared with the simulation's Request enum.
 enum { NO_REQUEST, NEXT_GRAPHICS, PREVIOUS_GRAPHICS, QUIT_GAME }
@@ -37,6 +39,9 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Living.png"),
 	preload("res://art/Climb.png"),
 	preload("res://art/Tornado.png"),
+	preload("res://art/Undead.png"),
+	preload("res://art/Haunt.png"),
+	preload("res://art/Reborn.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -86,6 +91,7 @@ var mode := 0
 var in_entrance := false
 var focused := true
 var music: AudioStreamPlayer
+var dirge: AudioStreamPlayer
 var effects: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
@@ -115,14 +121,18 @@ func _ready() -> void:
 	score_view.toast = stage_view.paint_toast
 	add_child(score_view)
 
-	var track := preload("res://audio/Chase.wav").duplicate() as AudioStreamWAV
+	music = make_player(make_loop(preload("res://audio/Chase.wav")), linear_to_db(0.38))
+	dirge = make_player(make_loop(preload("res://audio/Dirge.wav")), linear_to_db(0.4))
+	for i in range(40):
+		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
+	Input.joy_connection_changed.connect(on_pad_connection)
+
+func make_loop(source: AudioStreamWAV) -> AudioStreamWAV:
+	var track := source.duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
-	music = make_player(track, linear_to_db(0.38))
-	for i in range(29):
-		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
-	Input.joy_connection_changed.connect(on_pad_connection)
+	return track
 
 func make_player(stream: AudioStream, volume := 0.0) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
@@ -306,12 +316,20 @@ func _process(delta: float) -> void:
 
 	var flags: int = canvas.sound_flags()
 	var audible := focused and (flags & MUTE_FLAG) == 0
+	# The undead king has his own music. It starts once he has risen, and the old one waits until he is gone.
+	var haunted := flags & UNDEAD_FLAG != 0
+	if not haunted:
+		dirge.stop()
+	elif not dirge.playing and mode == RUNNING and not flags & ENTRANCE_FLAG:
+		dirge.play()
 	if not music.playing and mode == RUNNING:
 		music.play()
-	music.stream_paused = not focused
+	music.stream_paused = not focused or haunted
+	dirge.stream_paused = not focused
 	# The music steps back while the boss makes his entrance.
 	var loud := 0.14 if flags & ENTRANCE_FLAG else 0.38
 	music.volume_db = linear_to_db(loud) if audible and (flags & QUIET_FLAG) == 0 else -80.0
+	dirge.volume_db = linear_to_db(0.4) if audible and (flags & QUIET_FLAG) == 0 else -80.0
 	if in_entrance and not flags & ENTRANCE_FLAG:
 		for i in ENTRANCE_SOUNDS:
 			effects[i].stop()

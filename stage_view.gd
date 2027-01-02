@@ -92,6 +92,12 @@ const LOOKS: Array[Dictionary] = [
 	},
 ]
 
+# What the colours of the last stage turn into when the Oni King rises from the dead.
+const HAUNTED := {
+	"glow": Color(0.3, 1.0, 0.46), "haze": Color(0.09, 0.27, 0.2), "ambient": Color(0.94, 1.02, 0.98),
+	"lift": Color(0.0, 0.016, 0.012), "gain": Color(0.98, 1.03, 0.98),
+}
+
 class Layer extends Node2D:
 	var painter: Callable
 	func _draw() -> void:
@@ -111,6 +117,7 @@ var stage := -1
 var camera := 0.0
 var drop := 0.0
 var clock := 0.0
+var haunt := 0.0
 var chosen := false
 var slow := 0.0
 var settle := 0.0
@@ -347,6 +354,9 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float, sharp :=
 	if int(info[0]) != stage:
 		enter(int(info[0]))
 		watch_again()
+	if info[13] != haunt:
+		haunt = info[13]
+		tint(LOOKS[stage])
 	if moving:
 		watch_speed(delta)
 
@@ -419,16 +429,25 @@ func enter(next: int) -> void:
 	for material: ShaderMaterial in [backdrop, scenery, actors, water, mist, shafts, finish]:
 		material.set_shader_parameter("environment", environment)
 		material.set_shader_parameter("environment_mean", maxf(total.get_luminance(), 0.05))
-		for key: String in ["glow", "haze", "ambient", "lift", "gain"]:
-			var color: Color = look[key]
-			material.set_shader_parameter(key, Vector3(color.r, color.g, color.b))
 		material.set_shader_parameter("shaft", look.shaft)
 		material.set_shader_parameter("falls", look.falls)
+	tint(look)
 	dress(far_drift, look, 0.5 if look.spark == EMBER else 0.0)
 	dress(near_drift, look, 0.7)
 	# Few leaves pass in front of the fighters. Sparks and spray are small enough for more.
 	near_drift.amount = 44 if look.spark > ASH else 20
 	plant(look)
+
+# Sets the colours of a stage, or of a graveyard at night.
+func tint(look: Dictionary) -> void:
+	for material: ShaderMaterial in [backdrop, scenery, actors, water, mist, shafts, finish]:
+		for key: String in HAUNTED:
+			var color: Color = look[key].lerp(HAUNTED[key], haunt)
+			material.set_shader_parameter(key, Vector3(color.r, color.g, color.b))
+		material.set_shader_parameter("haunt", haunt)
+	var air := Color.WHITE.lerp(Color(0.35, 1.5, 0.55), haunt)
+	far_drift.modulate = air
+	near_drift.modulate = air
 
 # Fills the air with the leaves and sparks of a stage. share is the part that are sparks.
 func dress(particles: GPUParticles2D, look: Dictionary, share: float) -> void:

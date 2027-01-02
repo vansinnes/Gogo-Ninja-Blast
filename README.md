@@ -31,7 +31,7 @@ Press **§** (the key left of 1) for the hidden dev menu, which pauses the game.
 - **God mode**: nothing kills or stuns you. Falling puts you back on the last solid ground.
 - **Fly**: hold Space, W or Up to rise and S or Down to descend.
 - **Music**: turns only the music off.
-- **Go to level**: starts a new run at any of the five stages.
+- **Go to level**: starts a new run at any of the five stages. **Undead King** below them goes straight to the second half of the last fight.
 
 The ninja carries his katana in a scabbard behind his back. Every slash is one motion: he pulls it over his shoulder and cuts through your aim. A rest of 0.2 seconds follows each slash, so make them count. A double jump is a set of two front flips, and you can slash or dash out of it.
 
@@ -45,7 +45,7 @@ One hit is fatal, and you return to the last checkpoint. Crouching ducks the sta
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
-Once he falls, a run that makes the ten best goes on the **high scores**, and you enter a name of up to ten letters. Type it and press Enter, click the letters on screen, or pick them with the left stick or D-pad: A picks, B deletes and Start finishes. The game offers the last name again. **High scores** in the title menu shows the list, which is kept on your computer only.
+Once he falls for good, a run that makes the ten best goes on the **high scores**, and you enter a name of up to ten letters. Type it and press Enter, click the letters on screen, or pick them with the left stick or D-pad: A picks, B deletes and Start finishes. The game offers the last name again. **High scores** in the title menu shows the list, which is kept on your computer only.
 
 The Oni King makes an entrance: he walks in under the eclipse, his eyes light up, and his name fills the screen. Press Space, or the jump button on a controller, to skip it. It plays when you reach the shrine, but not when you retry after a fall.
 
@@ -61,6 +61,17 @@ At 30% health he rages. He roars, which pushes you back and lets nothing harm hi
 - **Cutline**: he sheathes his blade, a thin line shows the height of your waist, and then he cuts across the whole arena in both directions. Jump over it, crouch under it or dash through it. On a ledge, it comes at that height instead.
 
 After the volley and the arrow storm he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
+
+**When his health runs out, he comes back.** The shrine turns into a graveyard, and he rises from it as the **Undead King**, with a new green bar. Press jump to skip that scene too. If you fall after this, you retry from his second life, not from the start of the fight. He has four new spells:
+
+- **Grave hands**: the ground glows where the hands of the dead are about to break out. Step off it.
+- **Ghost step**: he fades away, appears right beside you and cuts high and wide. Dash through him and out on the other side. He does it three times in a row, or four once he is below 40%. Then he is stunned for 2 seconds.
+- **Reaping**: his blade sends waves of ghost fire across the whole arena. Jump over the low ones and crouch under the tall ones. The word on screen tells you which comes.
+- **Soul flock**: skulls circle him and then hunt you down. Cut them. Each one fills the ULT gauge a little.
+
+At 40% of the green bar he adds the last one:
+
+- **The Giant**: a horned skeleton as large as the sky rises behind the shrine. It slams its hands down three times where you stand, and then breathes ghost fire over the whole floor. Get up on a ledge before it does. The spell wears the king out, so go for him when it ends.
 
 Three enemies join the patrols, throwers and fliers:
 
@@ -87,6 +98,8 @@ The stages themselves are alive:
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 
 `native/Opening.h` directs the Oni King's entrance, with all its times at the top. `tools/draw_entrance.py` paints his title card, `art/Entrance.png`, and writes `native/Entrance.h`. `tools/make_entrance_sounds.py` makes `audio/Cue16.wav` to `Cue19.wav`.
+
+The Undead King is in `native/Undead.h`: his rebirth, his spells, his end and how all of it is drawn. The times of each spell are at the top, and his health is `undeadLife` in `native/Run.h`. `Run::victory` in `Undead.h` is the only place where the game is won. `tools/draw_undead.py` makes `art/Undead.png` from `art/Boss.png`. `tools/draw_haunt.py` paints `art/Haunt.png`, with the giant, the hands, the souls and the graves, and writes `native/Haunt.h`. `tools/draw_reborn.py` paints his second title card, `art/Reborn.png`, and writes `native/Reborn.h`. `tools/make_undead_sounds.py` makes `audio/Cue29.wav` to `Cue39.wav` and his music, `audio/Dirge.wav`.
 
 The moves on walls, the towers and their shafts are in `native/Climb.h`. The `towers`, `thorns`, `treasures` and `guests` tables there say what stands where. `tools/make_climb_sounds.py` makes `audio/Cue25.wav` and `Cue26.wav`.
 
@@ -125,6 +138,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
 | `art/Living.png` | Lightning bolts, lanterns and their posts, cracks and rubble |
 | `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |
+| `art/Undead.png`, `Haunt.png`, `Reborn.png` | The Undead King, his spells and graveyard, and his title card |
 | `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
 | `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
 
