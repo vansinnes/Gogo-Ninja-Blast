@@ -24,6 +24,7 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Ninja.png"),
 	preload("res://art/Storm.png"),
 	preload("res://art/Entrance.png"),
+	preload("res://art/Living.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -91,7 +92,7 @@ func _ready() -> void:
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
 	music = make_player(track, linear_to_db(0.38))
-	for i in range(20):
+	for i in range(25):
 		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
 	Input.joy_connection_changed.connect(on_pad_connection)
 

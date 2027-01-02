@@ -19,5 +19,7 @@ bin/*.exp
 bin/*.lib
 bin/*.pdb
 
+# Test copy of the library source
+native/.TestCanvas.cpp
 # Python cache
 __pycache__/

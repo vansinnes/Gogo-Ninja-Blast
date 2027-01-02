@@ -1,5 +1,6 @@
 #pragma once
 #include "Sprites.h"
+#include "Living.h"
 namespace blast
 {
 #ifdef __wasm__
@@ -117,6 +118,11 @@ enum Cue
     Omen,
     Eyes,
     NameSlam,
+    Thunder,
+    Creak,
+    Collapse,
+    Snip,
+    Ignite,
     Count
 };
 enum Kind
@@ -279,6 +285,8 @@ struct Enemy
     float flash = 0, attack = 0, target = 0, vault = 0, launch = 0;
     int pattern = 0;
     float stun = 0, wait = 0;
+    float drop = 0; // seconds since the roof went from under him
+    float scorch = 0; // until fire can hurt it again
 };
 struct Shot
 {
@@ -395,6 +403,11 @@ struct Run
     // Burn marks and cracks left by the fight.
     Mark marks[16]{};
     int markId = 0;
+    // The living stages: lightning (Lightning.h), roofs that collapse (Crumble.h) and lanterns (Lanterns.h).
+    Sky sky;
+    Weak weak[maxWeak]{};
+    Lantern lanterns[maxLanterns]{};
+    int nw = 0, nl = 0;
     float random()
     {
         seed = int((unsigned(seed) * 1664525u + 1013904223u) & 0x7fffffffu);
@@ -516,6 +529,9 @@ struct Run
                 end += v.width;
             }
         }
+        setSky();
+        setCrumble();
+        setLanterns();
         auto q = plats[save];
         x = q.x + (save ? 40 : 76);
         y = q.y;
@@ -764,7 +780,7 @@ struct Run
         for (int i = 0; i < np; ++i)
         {
             const auto &q = plats[i];
-            if (a > q.x && a < q.x + q.w && b > q.top(a) && (q.type != 3 || b < q.y + 35))
+            if (a > q.x && a < q.x + q.w && b > q.top(a) && (q.type != 3 || b < q.y + 35) && !fallen(i, a))
                 return true;
         }
         return false;
@@ -780,6 +796,7 @@ struct Run
     void brute(Enemy &b, const Platform &q, float dx, float dy)
     {
         float a = q.x + (q.type == 1 || q.type == 4 ? 100 : 30), z = q.x + q.w - 30;
+        footholds(b, a, z);
         b.launch = 0; // 1 while walking
         if (b.attack > 0)
         {
@@ -849,6 +866,8 @@ struct Run
         {
             b.vault = high(0, b.vault - dt);
             float u = 1 - b.vault / glide, land = plats[b.pattern].top(b.target);
+            // He steers clear of a roof that gives way while he is in the air.
+            b.target += bound(footing(b.pattern, b.target) - b.target, -150 * dt, 150 * dt);
             b.x = b.launch + (b.target - b.launch) * u;
             b.y = b.base + (land - b.base) * u - 70 * 4 * u * (1 - u);
             if (b.vault <= 0)
@@ -880,7 +899,7 @@ struct Run
             if (k || (mag(b.target - b.x) < 240 && mag(q.y - b.y) < 130))
                 break;
         }
-        b.target = bound(b.target, b.x - 240, b.x + 240);
+        b.target = footing(b.pattern, bound(b.target, b.x - 240, b.x + 240));
         b.launch = b.x;
         b.base = b.y;
         b.vault = glide;
@@ -1206,6 +1225,22 @@ struct Run
             air = 1;
         }
     }
+    // Harm done to an enemy by something other than the sword, such as a falling lantern.
+    void fell(Enemy &b, int harm)
+    {
+        if (!b.hp || b.kind == Demon)
+            return;
+        const float cy = b.y - (b.kind == Flyer ? 15 : b.kind == Drone ? 22 : b.kind == Brute ? 32 : 21);
+        b.hp = b.hp > harm ? b.hp - harm : 0;
+        b.flash = .115f;
+        sound(Clash);
+        burst(b.x, cy, 10, 0xffec94, 156);
+        if (b.hp)
+            return;
+        burst(b.x, cy, 28, 0xff4162, 211);
+        kills++;
+        score += 150;
+    }
     float crowEdge(int dir) const
     {
         return cam + (dir > 0 ? -30 : 670);
@@ -1304,7 +1339,7 @@ struct Run
         for (int i = 0; i < ne; ++i)
         {
             auto &b = enemies[i];
-            if (!b.hp || (b.kind != Demon && mag(b.x - x) > 490))
+            if (!b.hp || b.drop > 0 || (b.kind != Demon && mag(b.x - x) > 490))
                 continue;
             float dx = b.x - x, dy = b.y - y, cy = b.y - (b.kind == Demon ? 44 : b.kind == Flyer ? 15
                                                              : b.kind == Drone ? 22
@@ -1364,6 +1399,7 @@ struct Run
                 float a = q.x + 16, z = q.x + q.w - 16;
                 if (q.type == 1 || q.type == 4)
                     a = q.x + 85;
+                footholds(b, a, z);
                 if (b.attack > 0)
                 {
                     b.attack -= dt;
@@ -1579,7 +1615,7 @@ struct Run
         for (int i = 0; i < np; ++i)
         {
             auto q = plats[i];
-            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6)
+            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6 || fallen(i, x))
                 continue;
             // Compare with the surface under the previous position so stairs can be climbed at any speed.
             const float top = q.top(x), before = q.top(lastX);
@@ -1626,7 +1662,7 @@ struct Run
         {
             // God mode survives a fall by going back to the last solid ground.
             const auto &q = plats[floorId = safeFloor];
-            x = q.x + q.w / 2;
+            x = footing(safeFloor, q.x + q.w / 2);
             y = q.top(x);
             vx = vy = dash = 0;
             sound(Checkpoint);
@@ -1689,6 +1725,8 @@ struct Run
         for (auto &q : blasts)
             q.ttl -= step;
         cutAge += step;
+        sky.age += step;
+        sky.farAge += step;
         const Enemy &b = enemies[0];
         const bool dark = stage == EclipseShrine && b.hp > 0 && b.vault <= 0 && b.stun <= 0 &&
                           (entrance > 0 || roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
@@ -1779,11 +1817,16 @@ struct Run
             if (daze <= 0 && mag(dx) > 2)
                 face = sign(dx);
             platforms();
+            crumble();
             move(queued);
             queued = 0;
             moveScarf();
             if (mode == Running)
                 foes();
+            if (mode == Running)
+                lightning();
+            if (mode == Running)
+                swingLanterns();
         }
     }
     void render();
@@ -1808,6 +1851,30 @@ struct Run
     void title();
     void arrowRain();
     void cutlineArt(const Enemy &v, float a, float b);
+    void setSky();
+    void lightning();
+    bool aimBolt();
+    void strike();
+    void slay(Enemy &b, int damage);
+    float skyLight() const;
+    void skyBack(float offset);
+    void skyFront(float offset);
+    void setCrumble();
+    void crumble();
+    void crumbleBack(float offset);
+    void crumbleFront(float offset);
+    // What a collapsing roof means for everyone on it: whether it is open at px, where the floor is (1000 for
+    // none), the nearest place to px that stays up, and the limits for an enemy who walks between a and z.
+    bool fallen(int plat, float px) const;
+    float floorAt(float px) const;
+    float footing(int plat, float px) const;
+    void footholds(const Enemy &b, float &a, float &z) const;
+    void uproot(int plat, float middle, float &a, float &b, float &lean) const;
+    template <class Draw> void stretches(int plat, float from, float to, Draw draw) const;
+    void setLanterns();
+    void swingLanterns();
+    void lanternsBack(float offset);
+    void lanternsFront(float offset);
     void overlay();
     void devPanel();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,

@@ -21,6 +21,7 @@ protected:
         ClassDB::bind_method(D_METHOD("scene_info"), &BlastCanvas::scene_info);
         ClassDB::bind_method(D_METHOD("ledges"), &BlastCanvas::ledges);
         ClassDB::bind_method(D_METHOD("marks"), &BlastCanvas::marks);
+        ClassDB::bind_method(D_METHOD("weak_spots"), &BlastCanvas::weak_spots);
         ClassDB::bind_method(D_METHOD("set_layered", "on"), &BlastCanvas::set_layered);
         ClassDB::bind_method(D_METHOD("advance", "seconds", "held", "pressed", "mouse"), &BlastCanvas::advance);
         ClassDB::bind_method(D_METHOD("set_pad", "kind", "aim"), &BlastCanvas::set_pad);
@@ -71,14 +72,15 @@ public:
     void set_layered(bool on) { game.layered = on; }
 
     // Stage (-1 while no stage is on screen), camera, stage clock, the first scenery, actor and HUD
-    // commands, how far the scene is moved down, whether the game is running, how dark the sky is, and the
-    // height and age of the Oni King's cut.
+    // commands, how far the scene is moved down, whether the game is running, how dark the sky is, the
+    // height and age of the Oni King's cut, and how bright lightning makes the sky and where.
     PackedFloat32Array scene_info() const
     {
         const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
                               float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
-                              float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge};
-        return pack(info, 11);
+                              float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge,
+                              game.skyLight(), game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX};
+        return pack(info, 13);
     }
 
     // Four values for each ledge: x, y, width and type.
@@ -103,6 +105,21 @@ public:
             if (q.size > 0)
                 for (float v : {q.x, q.y, q.size, game.world - q.born, float(q.kind)})
                     out[n++] = v;
+        return pack(out, n);
+    }
+
+    // Three values for each part of a roof that can fall in: x, width, and 0 while it holds, 1 while it gives
+    // way or 2 once it is a hole.
+    PackedFloat32Array weak_spots() const
+    {
+        float out[blast::maxWeak * 3];
+        int n = 0;
+        for (int i = 0; i < game.nw; ++i)
+        {
+            const auto& q = game.weak[i];
+            for (float v : {q.x, q.w, q.age <= 0 ? 0.f : q.age < blast::crumbleTime ? 1.f : 2.f})
+                out[n++] = v;
+        }
         return pack(out, n);
     }
 

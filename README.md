@@ -60,6 +60,12 @@ Three enemies join the patrols, throwers and fliers:
 
 **Dusk Crows** fly in from the left and the right at random times in every stage but the last, so no spot is safe for long. A flashing sign at the edge of the screen shows the side and the height. One slash kills a crow. Crouch under those at head height, and jump over the low ones. Later stages send them more often and more of them in pairs, one from each side. The Oni King fights alone.
 
+The stages themselves are alive:
+
+- **Lightning** flickers far away over Moonlit Roofs, Jade Falls and Ember Keep. Over the first two it also strikes the roofs. A pale column marks the spot for about a second, and turns white just before the bolt lands. Step out of it. Enemies in it burn too.
+- **Collapsing roofs** sag and show cracks and loose tiles. They fall in three quarters of a second after you step on one, so run straight over, and jump the hole if you come back. Enemies on them go down as well. A retry mends the roof.
+- **Lanterns** on the red posts can be cut down. Aim up or jump, and slash. One that lands on an enemy hits hard, and sets the roof alight for two seconds, which burns enemies but not you. Cutting one is worth 30 points, and some drop a gem. Rocket blasts bring them down too.
+
 ## Edit or build
 
 `Main.tscn` and `main.gd` handle input and sound in Godot. The controller buttons are in `PAD_BUTTONS` and `PAD_AXES` at the top of `main.gd`. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
@@ -71,6 +77,8 @@ Three enemies join the patrols, throwers and fliers:
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 
 `native/Opening.h` directs the Oni King's entrance, with all its times at the top. `tools/draw_entrance.py` paints his title card, `art/Entrance.png`, and writes `native/Entrance.h`. `tools/make_entrance_sounds.py` makes `audio/Cue16.wav` to `Cue19.wav`.
+
+The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumble.h` and the lanterns in `native/Lanterns.h`. The `flaws` and `lanternPosts` tables there say where the weak roofs and the lanterns are. `tools/draw_living.py` paints `art/Living.png` and makes the sounds `audio/Cue20.wav` to `Cue24.wav`.
 
 `main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
@@ -91,6 +99,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
+| `art/Living.png` | Lightning bolts, lanterns and their posts, cracks and rubble |
 | `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |
 | `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
 | `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
