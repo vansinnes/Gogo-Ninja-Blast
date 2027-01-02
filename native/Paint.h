@@ -196,13 +196,23 @@ inline void Run::templeGround(const Platform &q, int i, float offset)
         const float inset = q.type == 6 ? 5.f : 0.f;
         stretches(i, inset, q.w - inset, [&](float from, float to) {
             masonry(a + from, b + 14, to - from, 366 - b, offset);
-            shade(a + from, b + 14, to - from);
+            // High walls darken only near the water.
+            shade(a + from, high(b + 14, 150), to - from);
         });
         if (i && plats[i - 1].type != 5)
             box(a + inset - 1, b + 14, 2, 366 - b, navy);
         if (i + 1 < np && plats[i + 1].type != 5)
             box(a + q.w - inset - 1, b + 14, 2, 366 - b, navy);
         stretches(i, 0, q.w, [&](float from, float to) { coping(a + from, b, to - from); });
+        // High walls have lit niches, cut from the art of the towers.
+        for (float y = b + 128; y < 300 && q.w > 150; y += 124)
+            for (float j = 58 + float(int(y - b) / 124 % 2 * 70); j < q.w - 30; j += 140)
+                if (y > -40 - viewDrop() && y < 400 - viewDrop() && !fallen(i, q.x + j))
+                {
+                    const Tile niche{climbing::Wall.x + 42, climbing::Wall.y + climbing::stageStep + 20, 44, 62};
+                    sprite(niche, a + j - 11, y - 18, 22, 31, 0, 0xffffff, 1, climbing::sheet);
+                    sprite(Glow, a + j - 30, y - 30, 60, 60, 0, 0xff8a3a, .5f + .05f * sine(world * 5 + j));
+                }
         if (q.type != 6)
             for (float j = 60; j < q.w - 40; j += 148)
                 if (!fallen(i, q.x + j) && !fallen(i, q.x + j + 26))
@@ -685,6 +695,8 @@ inline void Run::ninja(float px, float py)
                    angle(sine(swingAim), cosine(swingAim) * side), 0xffffff, i < 4 ? 1.f : 1.4f - .2f * i, hero::sheet);
     }
 }
+// The row with the windows in the wall art. stage_view.gd lights it.
+constexpr int windowRow = 46;
 inline void Run::scene()
 {
     float offset = rounded(cam + shake * sine(world * 196));
@@ -784,10 +796,16 @@ inline void Run::scene()
                 sprite(part, a + left, b);
                 if (q.type != 3 && b + part.h < 360)
                 {
-                    part.y += 114;
+                    // Rows of bare wall, and now and then one with lit windows. Only those on the screen are drawn.
                     part.h = 46;
-                    for (float yy = b + 160; yy < 360; yy += 46)
-                        sprite(part, a + left, yy);
+                    int row = 0;
+                    for (float yy = b + 160; yy < 368 - viewDrop(); yy += 46, ++row)
+                    {
+                        const bool lit = row % 2 && (row / 2 * 5 + int(j) / 96 * 3 + i) % 4 < 2 && from <= j && to >= j + 96;
+                        part.y = tile.y + (lit ? windowRow : 114);
+                        if (yy > -54 - viewDrop())
+                            sprite(part, a + left, yy);
+                    }
                 }
             }
         });

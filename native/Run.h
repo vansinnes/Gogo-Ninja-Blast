@@ -1972,6 +1972,7 @@ struct Run
     bool clings(int direction) const;
     void holdWall(int keys);
     void kickOff();
+    float shaftFace(int strip, int side) const;
     void prick();
     void look(bool jump = false);
     void towerArt(float offset);

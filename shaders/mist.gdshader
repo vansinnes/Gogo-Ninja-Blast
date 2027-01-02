@@ -4,9 +4,11 @@ render_mode unshaded;
 
 // Mist that rolls in front of the walls. It stays below the ledges people stand on.
 uniform sampler2D light : filter_linear;
+// How far the scene is moved down because the camera is high. The mist stays on the ground.
+uniform float drop = 0.0;
 
 void fragment() {
-	vec2 at = UV * SCREEN;
+	vec2 at = UV * SCREEN - vec2(0.0, drop);
 	// Two sheets of mist at different depths slide past each other.
 	float bank = banks(at + vec2(cam * 1.1, 0.0), clock * 0.06);
 	if (full)

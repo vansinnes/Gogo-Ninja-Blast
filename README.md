@@ -80,6 +80,8 @@ The stages themselves are alive:
 
 The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumble.h` and the lanterns in `native/Lanterns.h`. The `flaws` and `lanternPosts` tables there say where the weak roofs and the lanterns are. `tools/draw_living.py` paints `art/Living.png` and makes the sounds `audio/Cue20.wav` to `Cue24.wav`.
 
+`tools/draw_climb.py` paints the climbing towers, their edges and thorns into `art/Climb.png`, and writes `native/ClimbArt.h`. `Run::towerArt` in `native/Climb.h` puts the pieces together.
+
 `title_view.gd` draws the title screen, its menu, the controls screen and the cut that opens the first stage, all at the window's resolution. The title picture is four layers with their own shaders, and the scarf, mist, moonlight and sword move in those. `Run::menu` in `native/Run.h` holds the rules of the menu. `tools/draw_title.py` makes the layers and the logo from `tools/title/Title.png`. The typeface is Chakra Petch, under the licence in `fonts`.
 
 `main.gd` draws the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:

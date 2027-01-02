@@ -14,6 +14,8 @@ uniform float far_x;
 uniform float span;
 uniform int kind;
 uniform float falls;
+// How far the sky, the middle and the near layer are moved down because the camera is high.
+uniform vec3 sink = vec3(0.0);
 // How far the sky has darkened for the Oni King's great attacks, from 0 to 1.
 uniform float gloom = 0.0;
 // How bright lightning makes the sky, from 0 to 1, and where it is.
@@ -28,7 +30,8 @@ const vec4 FALLS[8] = vec4[8](vec4(338.0, 370.0, 178.0, 262.0), vec4(416.0, 449.
 	vec4(730.0, 782.0, 223.0, 332.0), vec4(306.0, 336.0, 332.0, 388.0), vec4(424.0, 460.0, 371.0, 416.0));
 
 vec2 far_place(vec2 at) {
-	return far_from + clamp(vec2((at.x - far_x) / span, at.y / 360.0), 0.003, 0.997) * far_size;
+	// Above the painted sky it is mirrored, so it never ends in an edge.
+	return far_from + clamp(vec2((at.x - far_x) / span, abs(at.y - sink.x) / 360.0), 0.003, 0.997) * far_size;
 }
 
 // Every other copy is mirrored, so the edges always meet.
@@ -148,23 +151,23 @@ void fragment() {
 		color = mix(color, max(color, vec3(0.7, 0.85, 1.0)), shine * flash);
 	}
 
-	float low = smoothstep(205.0, 310.0, at.y);
-	color = mix(color, haze, low * (0.1 + 0.6 * smoothstep(0.2, 0.8, mist_at(at, 0.05, 0.0))));
+	float low = smoothstep(205.0, 310.0, at.y - sink.y);
+	color = mix(color, haze, low * (0.1 + 0.6 * smoothstep(0.2, 0.8, mist_at(at, 0.05, -sink.y))));
 	if (kind == 0) {
-		vec4 mid = strip(mid_art, at + vec2(cam * 0.07, 0.0));
-		color = mix(color, mix(windows(mid.rgb, at + vec2(floor(cam * 0.07), 0.0)), haze * 0.75, 0.22), mid.a);
+		vec4 mid = strip(mid_art, at + vec2(cam * 0.07, -sink.y));
+		color = mix(color, mix(windows(mid.rgb, at + vec2(floor(cam * 0.07), -floor(sink.y))), haze * 0.75, 0.22), mid.a);
 	}
-	low = smoothstep(240.0, 345.0, at.y);
-	color = mix(color, haze * 0.95, low * smoothstep(0.25, 0.85, mist_at(at, 0.12, 40.0)) * 0.7);
+	low = smoothstep(240.0, 345.0, at.y - sink.z);
+	color = mix(color, haze * 0.95, low * smoothstep(0.25, 0.85, mist_at(at, 0.12, 40.0 - sink.z)) * 0.7);
 	if (kind == 0) {
-		vec4 near = strip(near_art, at + vec2(cam * 0.19, -6.0));
-		color = mix(color, windows(near.rgb, at + vec2(floor(cam * 0.19), 0.0)) * vec3(0.88, 0.9, 1.0), near.a);
-	} else if (kind == 1 && at.y > 246.0) {
+		vec4 near = strip(near_art, at + vec2(cam * 0.19, -6.0 - sink.z));
+		color = mix(color, windows(near.rgb, at + vec2(floor(cam * 0.19), -floor(sink.z))) * vec3(0.88, 0.9, 1.0), near.a);
+	} else if (kind == 1 && at.y - sink.z > 246.0) {
 		// The tree line of Moon Gate Temple, a region of its sheet that repeats.
-		vec2 uv = vec2(fract((at.x + cam * 0.28) / 612.0), min((at.y - 246.0) / 126.0, 0.99));
+		vec2 uv = vec2(fract((at.x + cam * 0.28) / 612.0), min((at.y - sink.z - 246.0) / 126.0, 0.99));
 		vec4 tree = texture(trees_art, (vec2(0.0, 944.0) + uv * vec2(1020.0, 210.0)) / vec2(1100.0, 1498.0));
 		color = mix(color, tree.rgb * 1.1, tree.a);
-		color = mix(color, haze, smoothstep(290.0, 340.0, at.y) * mist_at(at, 0.3, 9.0) * 0.8);
+		color = mix(color, haze, smoothstep(290.0, 340.0, at.y - sink.z) * mist_at(at, 0.3, 9.0 - sink.z) * 0.8);
 	}
 	// Keeps the whole backdrop quieter than the play layer, except for its light.
 	color = mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.9);
@@ -172,6 +175,6 @@ void fragment() {
 	float lit = exp(-outside / 16.0) * step(1.0, rim);
 	vec3 night = vec3(0.5, 0.13, 0.2) * dot(color, vec3(0.3, 0.55, 0.15));
 	color = mix(color, mix(night, color * vec3(1.15, 0.8, 0.8), lit), gloom * 0.9);
-	float quiet = mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y));
+	float quiet = mix(0.88, 0.74, smoothstep(190.0, 360.0, at.y - sink.y));
 	COLOR = vec4(color * mix(quiet, 1.0, exp(-outside / 18.0) * step(1.0, rim)), 1.0);
 }
