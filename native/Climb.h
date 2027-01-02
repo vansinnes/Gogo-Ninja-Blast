@@ -1,5 +1,6 @@
 #pragma once
 #include "Run.h"
+#include "ClimbArt.h"
 namespace blast
 {
 // A tower is a wall that stands on a strip and makes a shaft with the side of the next strip, which has to be a
@@ -233,18 +234,22 @@ inline void Run::kickOff()
     burst(x + holdSide * bodyHalf, y - 6, 9, 0xd1e4fe, 110);
     sound(Kick);
 }
+// Where the walls of the shaft on a strip stand: -1 is the left one, the side of its tower.
+inline float Run::shaftFace(int strip, int side) const
+{
+    for (int i = np; side < 0 && i < np + nt; ++i)
+        if (plats[i].base == strip)
+            return plats[i].x + plats[i].w;
+    return plats[strip].x + plats[strip].w;
+}
 inline void Run::prick()
 {
     for (const auto &t : thorns)
     {
         if (t.stage != stage)
             continue;
-        const auto &ground = plats[t.strip];
-        float face = ground.x + ground.w;
-        for (int i = np; t.side < 0 && i < np + nt; ++i)
-            if (plats[i].base == t.strip)
-                face = plats[i].x + plats[i].w;
-        if ((face - x) * t.side < bodyHalf + thornDepth - 3 && (face - x) * t.side > 0 && y > t.from + 3 && y - 36 < t.to)
+        const float away = (shaftFace(t.strip, t.side) - x) * t.side;
+        if (away < bodyHalf + thornDepth - 3 && away > 0 && y > t.from + 3 && y - 36 < t.to)
             hurt();
     }
 }
@@ -279,22 +284,74 @@ inline void Run::look(bool jump)
 }
 inline void Run::towerArt(float offset)
 {
+    if (!nt)
+        return;
+    // The part of the world that is on the screen.
+    const float from = -viewDrop() - 12, to = 372 - viewDrop();
+    const auto piece = [&](Tile q, float a, float b, bool mirrored = false) {
+        q.y += stage * climbing::stageStep;
+        const float w = q.w * .5f, h = q.h * .5f;
+        if (q.w > 0 && q.h > 0 && b + h > from && b < to)
+            sprite(q, a, b, mirrored ? -w : w, h, 0, 0xffffff, 1, climbing::sheet);
+    };
+    // Cut in two halves that keep their outer ends, w wide together. skip leaves out rows at the top.
+    const auto halves = [&](Tile q, float a, float b, float w, float skip = 0) {
+        const int half = int(w);
+        const Tile left{q.x, q.y + int(skip * 2), half, q.h - int(skip * 2)};
+        piece(left, a, b);
+        piece({q.x + q.w - half, left.y, half, left.h}, a + half * .5f, b);
+    };
+    // Repeats a piece from one height down to another.
+    const auto fill = [&](Tile q, float a, float b, float bottom, bool mirrored = false) {
+        for (const float h = q.h * .5f; b < bottom; b += h)
+        {
+            q.h = int(low(h, bottom - b) * 2);
+            piece(q, a, b, mirrored);
+        }
+    };
+    const int light = stage == JadeFalls ? 0x5affa0 : 0xff8a3a;
     for (int i = np; i < np + nt; ++i)
     {
-        const auto &q = plats[i];
-        box(q.x - offset, q.y, q.w, q.bottom - q.y, 0x2e3a68);
-        box(q.x - offset, q.y, q.w, 4, 0xbfeaff);
+        const auto &q = plats[i], &ground = plats[q.base];
+        const float a = q.x - offset, edge = ground.x + ground.w - offset;
+        if (edge < -30 || a > 660)
+            continue;
+        halves(climbing::Gate, a, q.bottom, q.w, climbing::Gate.h * .5f - (ground.y - q.bottom));
+        // The wall is filled from its foot, and a window that would not fit below the roof is left out.
+        const Tile wall{climbing::Wall.x + climbing::Wall.w / 2 - int(q.w), climbing::Wall.y, int(q.w) * 2, climbing::Wall.h};
+        const float tall = wall.h * .5f, roof = q.y + 16;
+        for (float b = q.bottom; b > roof;)
+        {
+            const float rest = b - roof, h = low(rest, rest < tall - 8 ? tall / 2 : tall);
+            Tile part = wall;
+            part.h = int(h * 2);
+            part.y += wall.h - part.h;
+            b -= h;
+            piece(part, a, b);
+            const float middle = b + h - tall + climbing::windowY;
+            if (h > tall / 2 && middle > from - 30 && middle < to + 30)
+                sprite(Glow, a + q.w / 2 - 34, middle - 34, 68, 68, 0, light, .5f + .05f * sine(world * 5 + b));
+        }
+        const float grip = climbing::Edge.w * .5f;
+        fill(climbing::Edge, a + q.w - grip, roof, q.bottom);
+        // The wall across from it, from under its eaves.
+        const auto &next = plats[q.base + 1 < np ? q.base + 1 : q.base];
+        fill(climbing::Edge, edge, next.y + (stage == MoonGate ? 14 : 24), ground.y, true);
+        halves(climbing::Foot, a - climbing::footOver, q.bottom - 7, q.w + climbing::footOver * 2);
+        halves(climbing::Cap, a - climbing::capOver, q.y, q.w + climbing::capOver * 2);
     }
     for (const auto &t : thorns)
     {
         if (t.stage != stage)
             continue;
-        const auto &ground = plats[t.strip];
-        float face = ground.x + ground.w;
-        for (int i = np; t.side < 0 && i < np + nt; ++i)
-            if (plats[i].base == t.strip)
-                face = plats[i].x + plats[i].w;
-        box((t.side > 0 ? face - thornDepth : face) - offset, t.from, thornDepth, t.to - t.from, 0xff354b);
+        const float face = shaftFace(t.strip, t.side) - offset;
+        if (face < -30 || face > 670)
+            continue;
+        // A red gleam tells them from the harmless ironwork. It would be lost in the red sky of Ember Keep.
+        for (float b = t.from + 12; b < t.to && stage != EmberKeep; b += 30)
+            if (b > from - 30 && b < to + 30)
+                sprite(Glow, face - t.side * 6 - 20, b - 20, 40, 40, 0, 0xff354b, .5f + .12f * sine(world * 4));
+        fill(climbing::Thorns, t.side > 0 ? face - climbing::Thorns.w * .5f + 2 : face - 2, t.from, t.to, t.side > 0);
     }
 }
 } // namespace blast

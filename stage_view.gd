@@ -47,6 +47,8 @@ const CRESTS: Array[Rect2] = [Rect2(272, 0, 24, 24), Rect2(272, 24, 24, 24)]
 const CREST := Color(0.95, 0.78, 0.55, 0.55)
 # The wall art repeats after this many pixels, with bare wall in the middle.
 const WALLS_STEP := 96.0
+# High walls repeat the row with the windows, this far down the art. It matches native/Paint.h.
+const WINDOW_ROW := 46.0
 const TALISMANS: Array[Rect2] = [Rect2(272, 50, 10, 23), Rect2(284, 50, 10, 23)]
 
 # One look for each stage. sun is the main light's place in the art, as a fraction of it, and span is
@@ -356,7 +358,10 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float, sharp :=
 
 	var look := LOOKS[stage]
 	# The first command is the painted backdrop, which already carries the slow scroll.
-	var sun := Vector2(commands[0] + look.sun.x * look.span, look.sun.y * SIZE.y)
+	# When the camera rises the distance sinks a little, and less the further away it is.
+	var rise := 1.0 - exp(-maxf(drop, 0.0) / 220.0)
+	var sink := Vector3(14.0, 75.0, 150.0) * rise
+	var sun := Vector2(commands[0] + look.sun.x * look.span, look.sun.y * SIZE.y + sink.x)
 	for material: ShaderMaterial in [backdrop, scenery, actors, water, mist, shafts, finish]:
 		material.set_shader_parameter("cam", camera)
 		material.set_shader_parameter("clock", clock)
@@ -364,6 +369,8 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float, sharp :=
 		material.set_shader_parameter("full", quality == FULL)
 		material.set_shader_parameter("water_line", look.water + drop if look.water > 0.0 else 0.0)
 	backdrop.set_shader_parameter("far_x", commands[0])
+	backdrop.set_shader_parameter("sink", sink)
+	mist.set_shader_parameter("drop", drop)
 	backdrop.set_shader_parameter("gloom", info[8])
 	backdrop.set_shader_parameter("flash", info[11])
 	backdrop.set_shader_parameter("flash_x", info[12])
@@ -535,14 +542,15 @@ func paint_lights(item: CanvasItem) -> void:
 			paint_light(item, area(i), 1.5 if aura else 2.4, tint_of(commands, i), 0.16 if aura else 0.85)
 		elif is_slash(i):
 			paint_light(item, area(i), 1.1, slash_light(i), 0.22)
-		elif WALLS.has_point(tile) and tile.y == WALLS.position.y and commands[i + 3] > 89.0:
+		elif WALLS.has_point(tile) and (tile.y == WALLS.position.y and commands[i + 3] > 89.0 or tile.y == WALLS.position.y + WINDOW_ROW):
+			var down := 41.0 - (tile.y - WALLS.position.y)
 			var tint: Color = LOOKS[stage].window
 			# A wall beside a hole can start partway through the art.
 			var skip := fmod(tile.x - WALLS.position.x, WALLS_STEP + 2.0)
 			for window in WINDOWS:
 				var at := window - skip
 				if at > -4.0 and at + 10.0 < commands[i + 2]:
-					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + 41, 48, 56), 2.4, tint, 0.6)
+					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + down, 48, 56), 2.4, tint, 0.6)
 
 func paint_halos(item: CanvasItem) -> void:
 	for i in range(world_start * STRIDE, hud_start * STRIDE, STRIDE):
