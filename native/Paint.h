@@ -9,8 +9,12 @@
 #include "Crumble.h"
 #include "Lanterns.h"
 #include "Climb.h"
+#include "Haunt.h"
+#include "Reborn.h"
 namespace blast
 {
+// When he rises from the dead in Undead.h, and when the picture goes dark before his title card.
+constexpr float risesAt = 3.1f, darkenAt = 4.05f;
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
 inline Tile frameOf(Tile q, int i, int w)
 {
@@ -734,12 +738,17 @@ inline void Run::scene()
         else
             sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
+    if (!layered && haunt > 0)
+        sprite(DeadSkyArt, 0, 0, 640, 360, 0, 0xffffff, haunt, rebornSheet);
     worldQuad = count;
     skyBack(offset);
     if (entrance > 0)
         eclipseFlare();
     if (stage == EclipseShrine)
+    {
         army();
+        graveyard(offset);
+    }
     if (stage == MoonGate)
         templeDecor(offset);
     for (int i = 0; i < np; ++i)
@@ -865,7 +874,13 @@ inline void Run::scene()
         const float fx = rounded((v.x - offset) * 2) * .5f, fy = rounded(v.y * 2) * .5f;
         // How far he has walked on his ledge, the way he faces.
         const float walked = (v.x - plats[v.platform].x) * v.dir;
+        const bool k0 = v.kind == Demon;
         // The Oni King's blade comes in long before he does.
+        if (k0 && (rebirth > 0 || passing > 0))
+        {
+            fallenKing(v, a, b);
+            continue;
+        }
         if (!v.hp || a < -80 || a > (v.kind == Demon ? 800 : 720))
             continue;
         int k = v.kind;
@@ -874,6 +889,11 @@ inline void Run::scene()
         {
             kingWalks(v, a, b);
             warn = false;
+        }
+        else if (k == Demon && undead)
+        {
+            deadKingArt(v, a, b);
+            warn = v.stun > 0 && v.stun < .5f;
         }
         else if (k == Demon)
         {
@@ -1052,6 +1072,7 @@ inline void Run::scene()
         tornado(px, py, true);
     }
     whirlBolts(offset);
+    hauntFront(offset);
     if (daze > 0 && mode == Running)
     {
         dizzy(px, py - 46);
@@ -1059,7 +1080,7 @@ inline void Run::scene()
     }
     else if (stage == EclipseShrine && enemies[0].vault > 0 && enemies[0].vault < .42f && mode == Running)
         label("JUMP!", px, py - 74, 2, amber);
-    else if (stage == EclipseShrine && assault(enemies[0]) == Cutline && enemies[0].vault <= 0 && roar <= 0 &&
+    else if (stage == EclipseShrine && !undead && rebirth <= 0 && assault(enemies[0]) == Cutline && enemies[0].vault <= 0 && roar <= 0 &&
              enemies[0].attack <= 0 && enemies[0].clock < .85f && mode == Running)
         label("JUMP OR CROUCH!", bound(px, 95, 545), py - 74, 2, amber);
     else if (furyGlow > 0 && mode == Running)
@@ -1074,6 +1095,11 @@ inline void Run::scene()
     if (entrance > 0)
     {
         title();
+        return;
+    }
+    if (rebirth >= darkenAt)
+    {
+        deadTitle();
         return;
     }
     // A flashing sign at the edge of the screen shows where a crow is about to come in.
@@ -1098,8 +1124,18 @@ inline void Run::scene()
     box(50, 36, 81 * (1 - high(cool, 0) / .68f), 5, cyan);
     furyBar();
     box(248, 11, 144, 31, navy, .9f);
-    label(stage == EclipseShrine && enraged ? "ONI KING / RAGE" : names[stage], 320, 17, 1, ivory);
-    if (stage == EclipseShrine)
+    label(undead ? dire ? "UNDEAD KING / WRATH" : "THE UNDEAD KING" : stage == EclipseShrine && enraged ? "ONI KING / RAGE" : names[stage], 320, 17, 1,
+          undead ? 0x9dffb0 : ivory);
+    if (undead)
+    {
+        // It fills up as he rises.
+        const float left = rebirth > 0 ? bound((rebirth - risesAt) / .8f, 0, 1) : enemies[0].hp / float(undeadLife);
+        box(255, 30, 130, 6, 0x0c3a2a);
+        box(255, 30, 130 * left, 6, 0x3ff07a);
+        box(255, 30, 130 * left, 2, 0xd8ffd0, .7f);
+        box(255 + 130 * direLife / float(undeadLife), 30, 1, 6, ivory, .8f);
+    }
+    else if (stage == EclipseShrine)
     {
         box(255, 30, 130, 6, 0x451835);
         box(255, 30, 130 * enemies[0].hp / float(bossLife), 6, scarlet);
@@ -1126,6 +1162,7 @@ inline void Run::scene()
         }
         box(212, 63, 216, 29, navy, .91f);
         label(save         ? "CHECKPOINT"
+              : undead                 ? "THE UNDEAD KING"
               : stage == EclipseShrine ? "THE ONI KING"
               : stage == Roofs         ? "STAGE 01"
               : stage == MoonGate      ? "STAGE 02"
@@ -1175,7 +1212,7 @@ inline void Run::overlay()
         number(score, 7, 330, 164);
         label("FALLS", 392, 164, 1, cyan, false);
         number(deaths, 3, 431, 164);
-        label(mode == Dead  ? (save ? "RETURN TO CHECKPOINT" : "RETRY THIS STAGE")
+        label(mode == Dead  ? (save || risen ? "RETURN TO CHECKPOINT" : "RETRY THIS STAGE")
               : mode == Won ? "THE CURSE IS BROKEN"
                             : names[stage + 1],
               320, 186, 1, ivory);
@@ -1185,7 +1222,7 @@ inline void Run::overlay()
 inline void Run::devPanel()
 {
     box(0, 0, 640, 360, navy, .6f);
-    box(210, 40, 220, 264, navy, .98f);
+    box(210, 40, 220, 286, navy, .98f);
     box(210, 40, 220, 2, scarlet);
     label("DEV MENU", 320, 54, 2, ivory);
     label("GO TO LEVEL", 320, 155, 1, amber);
@@ -1205,10 +1242,10 @@ inline void Run::devPanel()
         else
         {
             number(i - LevelRow + 1, 1, devX + 12, b + 7, cyan);
-            label(names[i - LevelRow], devX + 28, b + 7, 1, ivory, false);
+            label(i < LevelRow + levels ? names[i - LevelRow] : "UNDEAD KING", devX + 28, b + 7, 1, ivory, false);
         }
     }
-    label(pad ? "JUMP PICKS. DASH CLOSES." : "ENTER OR CLICK. ESC CLOSES.", 320, 288, 1, cyan);
+    label(pad ? "JUMP PICKS. DASH CLOSES." : "ENTER OR CLICK. ESC CLOSES.", 320, 310, 1, cyan);
 }
 inline void Run::render()
 {
@@ -1216,7 +1253,7 @@ inline void Run::render()
     if (!onTitle())
         scene();
     overlay();
-    for (int i = mode == Title || mode == Instructions || (entrance > 0 && mode == Running) ? 2 : 0; i < 2; ++i)
+    for (int i = mode == Title || mode == Instructions || ((entrance > 0 || rebirth >= darkenAt) && mode == Running) ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);
