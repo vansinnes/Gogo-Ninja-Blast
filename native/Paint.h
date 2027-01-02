@@ -3,7 +3,7 @@
 #include "Temple.h"
 #include "Foes.h"
 #include "Boss.h"
-#include "HeroFrames.h"
+#include "Scarf.h"
 #include "Storm.h"
 namespace blast
 {
@@ -19,7 +19,7 @@ inline void Run::sprite(Tile q, float a, float b, float w, float h, float rot, i
         w = float(q.w);
     if (!h)
         h = float(q.h);
-    if (count < 2400)
+    if (count < 3200)
         list[count++] = {a, b, w, h, rot, alpha, q.x, q.y, q.w, q.h, tint, sheet};
 }
 inline void Run::box(float a, float b, float w, float h, int color, float alpha)
@@ -464,11 +464,9 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
     if (v.stun > 0)
         dizzy(a + v.dir * 4, b - 116);
 }
-// The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
-// Everything is placed as if he faced right, in art pixels from that point, and mirrored at the end.
-inline void Run::ninja(float px, float py)
+// Picks his frame, the side he faces and whether his sword arm is moved apart from his body.
+inline Run::Look Run::pose() const
 {
-    const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
     const bool cutting = slash > 0, returning = !cutting && sheathed < 1, flipping = flip > 0;
     const bool moving = mag(vx) > 20;
     const int side = cutting ? slashDir : flipping ? flipDir : face;
@@ -515,8 +513,16 @@ inline void Run::ninja(float px, float py)
     else if (dash > 0 && !cutting && !returning)
         frame = hero::Dash + int(world * 20) % 2;
     const bool armed = cutting || (returning && !flipping && dash <= 0);
-    if (armed)
-        frame = bare;
+    return {armed ? bare : frame, side, spin, armed};
+}
+// The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
+// Everything is placed as if he faced right, in art pixels from that point, and mirrored at the end.
+inline void Run::ninja(float px, float py)
+{
+    const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
+    const auto [frame, side, spin, armed] = pose();
+    const bool cutting = slash > 0, flipping = flip > 0;
+    const float spent = slashTime - slash;
     const auto &at = hero::joints[frame];
 
     const auto body = [&](float shift, int i, int tint, float alpha) {
@@ -539,8 +545,10 @@ inline void Run::ninja(float px, float py)
     if (flipping && frame < hero::Unfold)
         for (int j = 2; j > 0; --j)
             body(0, hero::Flip + (frame - hero::Flip + hero::spins - j * 2) % hero::spins, cyan, .34f - .1f * j);
-    part(frameOf(hero::Scarf, int(world * 15) % 8, hero::Scarf.w), at.knotX, at.knotY, 100, 28,
-         flipping ? spin - .7f : dash > 0 ? 0.f : drift);
+    // In the flips one tail passes in front of him, so the scarf winds round his body.
+    drawTail(1, px, py);
+    if (!flipping)
+        drawTail(0, px, py);
 
     // The way the scabbard points, and where the hand holds the sword while it is inside.
     const float alongX = cosine(at.sling), alongY = sine(at.sling);
@@ -608,6 +616,8 @@ inline void Run::ninja(float px, float py)
     if (!armed)
         part(hero::Hilt, at.backX, at.backY, hero::grip + 4, 12, at.sling);
     body(0, frame, 0xffffff, 1);
+    if (flipping)
+        drawTail(0, px, py);
     if (!armed)
         return;
     if (inFront)

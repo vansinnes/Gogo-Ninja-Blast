@@ -188,6 +188,7 @@ constexpr float crowSight = 70, crowNotice = 260;
 // the button is held, and after the longer sheatheTime otherwise.
 constexpr float slashTime = .18f, slashGap = .218f, pullTime = .025f, cutStart = .04f, sheatheTime = .25f;
 constexpr float landTime = .13f;
+constexpr int scarfPoints = 13;
 constexpr float flipTime = .6f;
 constexpr int flipTurns = 2;
 struct Strip
@@ -340,14 +341,27 @@ struct Run
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
     float sheathed = 1, flip = 0;
     int flipDir = 1, slashDir = 1;
-    // landed is the time left of his landing pose, and drift the angle that his scarf has settled at.
-    float landed = 0, drift = -.6f;
+    // landed is the time left of his landing pose.
+    float landed = 0;
+    // The tails of his scarf, in the world, and the knot they hang from, measured from between his feet.
+    struct Link
+    {
+        float x, y, vx, vy;
+    };
+    Link scarf[2][scarfPoints]{};
+    float knotX = 0, knotY = 0;
+    struct Look
+    {
+        int frame, side;
+        float spin;
+        bool armed;
+    };
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
     // The dev menu freezes the game while it is open. Its switches stay as they are when it closes.
     bool devOpen = false, god = false, fly = false, quiet = false;
     int devRow = 0, safeFloor = 0;
-    Quad list[2400];
+    Quad list[3200];
     // Quads before worldQuad are the backdrop, those up to actorQuad the scenery, those up to hudQuad
     // everything that moves, and the rest lie over the scene.
     int count = 0, worldQuad = 0, actorQuad = 0, hudQuad = 0;
@@ -489,6 +503,7 @@ struct Run
         crouch = false;
         vx = vy = coy = buffer = swordBuffer = dashBuffer = slash = lock = dash = cool = shake = stop = delay = 0;
         daze = quake = flip = landed = 0;
+        hangScarf();
         sheathed = 1;
         // Guards can stand close to where a stage starts, so the ninja begins with a moment of safety.
         iframe = 1.5f;
@@ -1691,8 +1706,6 @@ struct Run
                 sheathed = low(1, sheathed + dt / ((held & Cut) ? slashGap - slashTime : sheatheTime));
             flip -= dt;
             landed -= dt;
-            // The scarf streams against his movement and droops when he is slow.
-            drift += (bound(angle(vy * .6f - 75, high(vx * face, 0) + 90), -1.15f, .9f) - drift) * dt * 11;
             lock -= dt;
             dash -= dt;
             cool -= dt;
@@ -1706,6 +1719,7 @@ struct Run
             platforms();
             move(queued);
             queued = 0;
+            moveScarf();
             if (mode == Running)
                 foes();
         }
@@ -1716,6 +1730,10 @@ struct Run
     void templeDecor(float offset);
     void masonry(float a, float b, float w, float h, float offset);
     void templeGround(const Platform &q, int i, float offset);
+    Look pose() const;
+    void hangScarf();
+    void moveScarf();
+    void drawTail(int k, float px, float py);
     void ninja(float px, float py);
     void oniKing(const Enemy &v, float a, float b, bool warn);
     void dizzy(float a, float b);
