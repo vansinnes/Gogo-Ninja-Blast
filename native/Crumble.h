@@ -15,9 +15,9 @@ struct Flaw
     int stage, strip, offset, width;
 };
 inline constexpr Flaw flaws[] = {
-    {Roofs, 12, 74, 84},     {Roofs, 14, 66, 84},     {Roofs, 19, 62, 80},      {Roofs, 23, 64, 92},
+    {Roofs, 16, 74, 84},     {Roofs, 18, 66, 84},     {Roofs, 23, 62, 80},      {Roofs, 33, 64, 92},
     // The roots of the old maples have split the stone.
-    {MoonGate, 2, 110, 96},  {MoonGate, 10, 70, 90},  {MoonGate, 15, 150, 92},
+    {MoonGate, 2, 110, 96},  {MoonGate, 10, 70, 90},  {MoonGate, 19, 150, 92},
     {JadeFalls, 5, 34, 64},  {JadeFalls, 13, 28, 60},
     {EmberKeep, 4, 110, 54}, {EmberKeep, 14, 110, 54}, {EmberKeep, 19, 108, 54}};
 // How far past the edge of a hole a foot still finds hold, the same as at the end of a ledge.
