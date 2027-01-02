@@ -318,8 +318,8 @@ inline void Run::crumbleFront(float offset)
             const float spread = 1 - (1 - u) * (1 - u), out = (r - .5f) * (q.w + 120 * spread);
             const float size = (6 + s * 5 + 8 * spread) * (1 - u * u * .75f);
             const float py = j % 2 ? b + 4 - r * 9 - spread * (4 + chance(j * 17) * 40) : b + 26 + s * 90 - u * 60;
-            sprite(PuffArt, rounded(a + q.w / 2 + (j % 2 ? out : out * .55f) - size / 2), rounded(py - size / 2), size, size, 0,
-                   j % 3 ? dust[stage] : pale[stage], low(.8f, 3 - 3 * u), foeSheet);
+            show(Puff, j, rounded(a + q.w / 2 + (j % 2 ? out : out * .55f)), rounded(py), 1, 0, size / 13,
+                 j % 3 ? dust[stage] : pale[stage], low(.8f, 3 - 3 * u));
         }
     }
 }

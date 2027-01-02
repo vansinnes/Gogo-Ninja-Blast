@@ -16,18 +16,18 @@ struct LanternPost
 // The lantern hangs lanternArm to the side of the foot. Two posts back to back make a pair.
 inline constexpr LanternPost lanternPosts[] = {
     {Roofs, 0, 207, 1, 10},      {Roofs, 5, 133, 1, 10},     {Roofs, 6, 77, 1, 6},
-    {Roofs, 10, 167, 1, 10},     {Roofs, 12, 115, -1, 10},   {Roofs, 12, 115, 1, 10},
-    {Roofs, 19, 67, 1, 6},      {Roofs, 25, 87, 1, 10},
+    {Roofs, 10, 167, 1, 10},     {Roofs, 20, 85, 1, 10},     {Roofs, 21, 170, -1, 10},
+    {Roofs, 21, 170, 1, 10},    {Roofs, 25, 87, 1, 10},
     // The terraces are full of buildings and trees, so here they stand between those.
     {MoonGate, 4, 15, 1, 10},    {MoonGate, 5, 307, 1, 6},  {MoonGate, 10, 250, 1, 16},
     {MoonGate, 14, 36, -1, 8},   {MoonGate, 14, 36, 1, 8},   {MoonGate, 19, 18, 1, 10},
     {MoonGate, 22, 14, -1, 16},
-    {JadeFalls, 0, 115, 1, 10},  {JadeFalls, 2, 167, -1, 10}, {JadeFalls, 5, 31, 1, 6},
+    {JadeFalls, 0, 115, 1, 10},  {JadeFalls, 2, 167, -1, 10}, {JadeFalls, 5, 14, 1, 6},
     {JadeFalls, 10, 38, 1, 10},  {JadeFalls, 12, 143, -1, 10}, {JadeFalls, 15, 35, 1, 10},
     {JadeFalls, 16, 171, -1, 6}, {JadeFalls, 17, 59, 1, 10},
-    {EmberKeep, 0, 97, 1, 10},   {EmberKeep, 1, 26, 1, 10},  {EmberKeep, 4, 173, -1, 6},
-    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 14, 170, -1, 10}, {EmberKeep, 18, 29, 1, 10},
-    {EmberKeep, 19, 167, -1, 10}, {EmberKeep, 21, 59, 1, 6}};
+    {EmberKeep, 0, 97, 1, 10},   {EmberKeep, 1, 26, 1, 10},  {EmberKeep, 4, 174, -1, 6},
+    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 14, 174, -1, 10}, {EmberKeep, 18, 29, 1, 10},
+    {EmberKeep, 19, 171, -1, 10}, {EmberKeep, 21, 59, 1, 6}};
 // Where the foot and the hook are in the post's art, at the game's size, and the lantern's middle below the rope's end.
 constexpr float postW = PostArt.w * .5f, postH = PostArt.h * .5f, postFoot = 13, hookX = 50, hookY = 9;
 constexpr float lanternArm = hookX - postFoot, lanternDrop = 18;
@@ -35,19 +35,8 @@ constexpr float lanternPull = 950, lanternReach = 88, lanternTop = 1.05f;
 constexpr int lanternHarm = 3, lanternScore = 30;
 // The fire reaches fireHalf to both sides for fireTime, and hurts again after every fireBeat. Its wreck stays for wreckTime.
 constexpr float fireHalf = 30, fireTime = 2.2f, fireBeat = .5f, wreckTime = 9;
-constexpr float noFloor = 999;
-// Height of the roof at px, or noFloor over a gap.
-inline float lanternFloor(const Run &r, float px)
-{
-    float top = noFloor;
-    for (int i = 0; i < r.np; ++i)
-    {
-        const auto &q = r.plats[i];
-        if (px >= q.x && px <= q.x + q.w && q.timer <= .68f)
-            top = low(top, q.top(px));
-    }
-    return top;
-}
+// What floorAt says over a gap.
+constexpr float noFloor = 1000;
 inline float halfWidth(const Enemy &b)
 {
     return b.kind == Brute ? 16.f : 10.f;
@@ -141,7 +130,7 @@ inline void Run::swingLanterns()
             q.roll += q.whirl * dt;
             if (random() < .3f)
                 burst(q.px, q.py + 8, 1, stage == JadeFalls ? 0xa8ffb0 : 0xffb04a, 34);
-            const float floor = lanternFloor(*this, q.px);
+            const float floor = floorAt(q.px);
             bool lands = false;
             for (int j = 0; j < ne && !lands; ++j)
             {
@@ -182,8 +171,8 @@ inline void Run::swingLanterns()
                 continue;
             // The wreck does not hang over an edge.
             for (int j = 0; j < 9; ++j)
-                q.px += 2 * (int(lanternFloor(*this, q.px - 18) > floor + 20) - int(lanternFloor(*this, q.px + 18) > floor + 20));
-            q.py = lanternFloor(*this, q.px);
+                q.px += 2 * (int(floorAt(q.px - 18) > floor + 20) - int(floorAt(q.px + 18) > floor + 20));
+            q.py = floorAt(q.px);
             mark(q.px, q.py + 6, 44, 0);
             if (q.gem && ng < int(sizeof gems / sizeof *gems))
             {
@@ -193,7 +182,7 @@ inline void Run::swingLanterns()
         }
         else if (q.state == Burning)
         {
-            const float floor = lanternFloor(*this, q.px);
+            const float floor = floorAt(q.px);
             q.age += dt;
             // The roof under it can move, or give way.
             if (floor > q.py + 12 || q.age > wreckTime)
@@ -267,8 +256,7 @@ inline void Run::lanternsFront(float offset)
         }
         if (q.age < .14f)
         {
-            const float w = BurstArt.w * (.7f + q.age * 3), h = BurstArt.h * (.7f + q.age * 3);
-            sprite(BurstArt, a - w / 2, b - h * .8f, w, h, 0, 0xffffff, 1, foeSheet);
+            show(Burst, int(q.age * 50), a, b - 14, 1, 0, .8f + q.age * 2);
         }
         // The flames start tall, settle low, and shrink as they burn out.
         const float left = bound((fireTime - q.age) * 2.5f, 0, 1) * low(1, .3f + q.age * 8);
@@ -277,7 +265,7 @@ inline void Run::lanternsFront(float offset)
         sprite(Glow, a - 62, b - 66, 124, 100, 0, 0xff7a2a, .75f * left + .06f * sine(world * 19 + i));
         for (int j = 0; j < 7; ++j)
         {
-            const float at = (j - 3) * 8.5f, ground = lanternFloor(*this, q.px + at);
+            const float at = (j - 3) * 8.5f, ground = floorAt(q.px + at);
             if (mag(ground - b) > 12)
                 continue;
             Tile fire = FlameArt;

@@ -15,6 +15,9 @@ const ARC := Vector2(712, 185)
 # The ninja's texture, and how wide the tiles of his slash are. They match native/HeroFrames.h.
 const HERO_SHEET := 6.0
 const TRAIL := 300.0
+# The same for a guard's cut. They match native/Foes.h.
+const FOE_SHEET := 4.0
+const FOE_TRAIL := 228.0
 const WALLS := Rect2(1100, 185, 390, 160)
 const MOSS := Rect2(1198, 185, 96, 160)
 # How wide the glow behind the boss is, in native/Paint.h. No other glow has this size.
@@ -501,7 +504,10 @@ func is_text(tile: Vector2) -> bool:
 
 # The ninja's slash, or an enemy's.
 func is_slash(i: int) -> bool:
-	return tile_at(i) == ARC or (commands[i + 11] == HERO_SHEET and commands[i + 8] == TRAIL)
+	return tile_at(i) == ARC or (commands[i + 11] == HERO_SHEET and commands[i + 8] == TRAIL) or is_foe_slash(i)
+
+func is_foe_slash(i: int) -> bool:
+	return commands[i + 11] == FOE_SHEET and commands[i + 8] == FOE_TRAIL
 
 func area(i: int) -> Rect2:
 	return Rect2(commands[i], commands[i + 1], absf(commands[i + 2]), commands[i + 3])
@@ -546,9 +552,11 @@ func paint_halos(item: CanvasItem) -> void:
 		elif is_slash(i):
 			paint_light(item, area(i), 1.1, slash_light(i), 0.25)
 
-# The ninja's slash is white in the art's own blue. Enemies tint theirs.
+# The slashes of the ninja and the guards carry their own colours. The Oni King tints his.
 func slash_light(i: int) -> Color:
 	var tint := tint_of(commands, i)
+	if is_foe_slash(i):
+		return Color(1.0, 0.53, 0.4, tint.a)
 	return Color(0.3, 0.7, 1.0, tint.a) if int(commands[i + 10]) == 0xffffff else tint
 
 func paint_light(item: CanvasItem, rect: Rect2, grow: float, tint: Color, power: float) -> void:

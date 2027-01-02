@@ -25,6 +25,13 @@ inline void Run::sprite(Tile q, float a, float b, float w, float h, float rot, i
     if (count < 3200)
         list[count++] = {a, b, w, h, rot, alpha, q.x, q.y, q.w, q.h, tint, sheet};
 }
+// Draws frame i of a reel with its origin at a, b. A frame is turned before it is mirrored.
+inline void Run::show(const Reel &q, int i, float a, float b, int dir, float rot, float size, int tint, float alpha)
+{
+    const float k = size * .5f, w = q.art.w * k;
+    sprite(frameOf(q.art, (i % q.frames + q.frames) % q.frames, q.art.w), a - (dir > 0 ? q.x * k : w - q.x * k),
+           b - q.y * k, w * dir, q.art.h * k, rot, tint, alpha, foeSheet);
+}
 inline void Run::box(float a, float b, float w, float h, int color, float alpha)
 {
     if (w > 0 && h > 0)
@@ -267,8 +274,7 @@ inline void Run::arrowRain()
         if (age < .16f)
         {
             const float size = .35f + age * 1.6f;
-            sprite(BurstArt, q.x - BurstArt.w * size / 2, floor - BurstArt.h * size * .7f, BurstArt.w * size,
-                   BurstArt.h * size, 0, 0xffffff, 1 - age * 4, foeSheet);
+            show(Burst, 1 + int(age * 30), q.x, floor - 10 * size, 1, 0, size, 0xffffff, 1 - age * 4);
         }
         if (i % 2)
         {
@@ -480,7 +486,7 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
         const float hx = a - v.dir * 22, hy = b - 90;
         sprite(Glow, hx - 24, hy - 24, 48, 48, 0, scarlet);
         for (int j = -1; j <= 1; ++j)
-            sprite(Star, hx + j * 7 - 7, hy - 7 - 3 * (j == 0), 14, 14, world * 9 + j, 0xff663f);
+            show(Shuriken, 0, hx + j * 7, hy - 3 * (j == 0), 1, world * 9 + j, .78f);
     }
     if (v.stun > 0)
         dizzy(a + v.dir * 4, b - 116);
@@ -684,6 +690,8 @@ inline void Run::scene()
     }
     worldQuad = count;
     skyBack(offset);
+    if (entrance > 0)
+        eclipseFlare();
     if (stage == EclipseShrine)
         army();
     if (stage == MoonGate)
@@ -794,15 +802,27 @@ inline void Run::scene()
     }
     if (stage == EclipseShrine)
         arrowRain();
+    // The frame of a move that plays once, t of the way through.
+    const auto once = [](const Reel &q, float t) { return int(bound(t, 0, .999f) * q.frames); };
     for (int i = 0; i < ne; ++i)
     {
         auto &v = enemies[i];
         float a = rounded(v.x - offset), b = rounded(v.y);
-        if (!v.hp || a < -80 || a > 720)
+        // The art has two pixels to a unit, so fighters move in half units.
+        const float fx = rounded((v.x - offset) * 2) * .5f, fy = rounded(v.y * 2) * .5f;
+        // How far he has walked on his ledge, the way he faces.
+        const float walked = (v.x - plats[v.platform].x) * v.dir;
+        // The Oni King's blade comes in long before he does.
+        if (!v.hp || a < -80 || a > (v.kind == Demon ? 800 : 720))
             continue;
         int k = v.kind;
         bool warn = v.clock <= .4f && v.attack <= 0 && (k != Patrol || mag(x - v.x) < 85);
-        if (k == Demon)
+        if (entrance > 0)
+        {
+            kingWalks(v, a, b);
+            warn = false;
+        }
+        else if (k == Demon)
         {
             warn = v.clock <= .6f && v.attack <= 0 && v.vault <= 0 && v.stun <= 0 && roar <= 0;
             oniKing(v, a, b, warn);
@@ -811,15 +831,20 @@ inline void Run::scene()
         }
         else if (k == Flyer)
         {
-            sprite(frameOf(Wisp, int(world * 11) % 3, 48), a - 24, b - 34);
+            show(WispFly, int(world * 14.5f) + i * 3, fx, fy - 15, sign(x - v.x));
             warn = false;
         }
         else if (k == Brute)
         {
             warn = v.clock <= .5f && v.attack <= 0;
-            int pose = v.attack > 0 ? 9 : warn ? 8 : v.launch > 0 ? 2 + int(world * 7) % 6 : int(world * 2) % 2;
-            sprite(frameOf(BruteArt, pose, BruteArt.w), a - (v.dir > 0 ? 42 : 36), b - 71,
-                   float(BruteArt.w * v.dir), 0, 0, 0xffffff, 1, foeSheet);
+            if (v.attack > 0)
+                show(BruteFire, once(BruteFire, 1 - v.attack / .32f), fx, fy, v.dir);
+            else if (warn)
+                show(BruteAim, once(BruteAim, 1 - v.clock / .5f), fx, fy, v.dir);
+            else if (v.launch > 0)
+                show(BruteWalk, int(walked * BruteWalk.frames / 40), fx, fy, v.dir); // 40 units to a stride.
+            else
+                show(BruteIdle, int(world * 7), fx, fy, v.dir);
             if (v.attack > .18f)
                 sprite(Glow, a + v.dir * 32 - 30, b - 86, 60, 60, 0, amber);
         }
@@ -839,8 +864,7 @@ inline void Run::scene()
                     sprite(White, eyeX + c * mid - mid, eyeY + s * mid - 1.5f, reach, 3, v.target, ivory);
                     float tipX = eyeX + c * reach, tipY = eyeY + s * reach;
                     sprite(Glow, tipX - 32, tipY - 32, 64, 64, 0, 0xff18c8);
-                    sprite(ImpactArt, tipX - ImpactArt.w * .5f, tipY - ImpactArt.h * .5f, 0, 0, v.target, 0xffffff, 1,
-                           foeSheet);
+                    show(Impact, int(world * 20), tipX, tipY, 1, v.target);
                 }
                 else
                     for (float d = 26; d < reach; d += 14)
@@ -848,30 +872,49 @@ inline void Run::scene()
                                v.clock <= .42f ? 0xff4fd8 : 0xa066ff, v.clock <= .42f ? 1.f : .7f);
                 sprite(Glow, eyeX - 34, eyeY - 34, 68, 68, 0, 0xff3fd0);
             }
-            int flap = int(world * 9) % 4;
-            sprite(frameOf(DroneArt, charging ? 3 + int(world * 14) % 2 : flap == 3 ? 1 : flap, DroneArt.w), a - 34,
-                   b - 43, 0, 0, 0, 0xffffff, 1, foeSheet);
+            if (v.attack > 0)
+                show(DroneFire, int(world * 20), fx, fy - 22);
+            else
+                show(charging ? DroneCharge : DroneHover, int(world * (charging ? 15 : 9)) + i, fx, fy - 22);
         }
         else if (k == Runner)
         {
             warn = v.clock <= .35f && v.vault <= 0;
-            int pose = v.vault > glide * .78f ? 2 : v.vault > 0 ? 3 + int(world * 8) % 2 : warn ? 1 : 0;
-            sprite(frameOf(RunnerArt, pose, RunnerArt.w), a - RunnerArt.w * .5f, b - 69,
-                   float(RunnerArt.w * -v.dir), 0, 0, 0xffffff, 1, foeSheet);
+            const float rise = (1 - v.vault / glide) / .22f;
+            if (v.vault > 0 && rise < 1)
+                show(RunnerSpring, once(RunnerSpring, rise), fx, fy, v.dir);
+            else if (v.vault > 0)
+                show(RunnerGlide, int(world * 10), fx, fy, v.dir);
+            else if (v.wait > 0)
+                show(RunnerLand, once(RunnerLand, 1 - v.wait / touchdown), fx, fy, v.dir);
+            else if (warn)
+                show(RunnerCrouch, once(RunnerCrouch, 1 - v.clock / .35f), fx, fy, v.dir);
+            else
+                show(RunnerIdle, int(world * 10) + i, fx, fy, v.dir);
+        }
+        else if (k == Patrol)
+        {
+            if (v.attack > 0)
+            {
+                const float t = 1 - v.attack / .18f;
+                show(GuardStrike, once(GuardStrike, t), fx, fy, v.dir);
+                show(GuardTrail, once(GuardTrail, t), fx, fy - 20, v.dir);
+            }
+            else if (warn)
+                show(GuardReady, once(GuardReady, 1 - v.clock / .4f), fx, fy, v.dir);
+            else if (plats[v.platform].timer > .68f)
+                show(GuardIdle, int(world * 7), fx, fy, v.dir);
+            else
+                show(GuardWalk, int(walked / 2.9f), fx, fy, v.dir);
         }
         else
         {
-            int pose = k == Thrower || warn ? int(world * 3) % 2 : 2 + int(world * 9) % 6;
-            sprite(frameOf(k == Patrol ? Guard : Caster, pose, 50), a - 25, b - 46, v.dir < 0 ? 50 : -50, 48);
-            if (k == Patrol)
-            {
-                sprite(Sword, a + v.dir * 23 - 24, b - 23, 48 * v.dir, 10,
-                       v.dir * (v.attack > 0 ? 0 : -.36f));
-                if (v.attack > 0)
-                    sprite(Arc, a - 57, b - 77, 114, 114, v.dir > 0 ? 0 : pi, 0xff8866);
-            }
+            if (v.wait > 0)
+                show(CasterThrow, once(CasterThrow, 1 - v.wait / throwTime), fx, fy, v.dir);
+            else if (warn)
+                show(CasterReady, once(CasterReady, 1 - v.clock / .4f), fx, fy, v.dir);
             else
-                sprite(Star, a + v.dir * 21 - 8, b - 28, 16, 16, world * 5, 0xffa6e2);
+                show(CasterIdle, int(world * 11) + i * 3, fx, fy, v.dir);
         }
         if (warn)
         {
@@ -889,10 +932,8 @@ inline void Run::scene()
         if (c.live && c.wait <= 0)
         {
             const float a = rounded(c.x - offset), b = rounded(c.y);
-            const int pose = int(c.x * .045f + 4096) % 4;
             sprite(Glow, a + c.dir * 16 - 15, b - 21, 30, 30, 0, scarlet, .8f);
-            sprite(frameOf(CrowArt, pose, CrowArt.w), a - CrowArt.w * .5f, b - 23, float(CrowArt.w * c.dir), 0,
-                   c.dir * bound(c.vy * .0016f, -.35f, .35f), 0xffffff, 1, foeSheet);
+            show(CrowFly, int(c.x * c.dir * .09f + 4096), a, b, c.dir, c.dir * bound(c.vy * .0016f, -.35f, .35f));
         }
     for (auto q : shots)
         if (q.ttl > 0 && q.rocket)
@@ -902,50 +943,45 @@ inline void Run::scene()
             {
                 float behind = flight - j * .09f - .12f, size = 7.f + j * 2;
                 if (behind > 0)
-                    sprite(PuffArt, a - q.vx * (flight - behind) - size / 2,
-                           b - q.vy * (flight - behind) - size / 2 + 2 * sine(behind * 23 + j), size, size, 0, 0xffffff,
-                           .85f - j * .18f, foeSheet);
+                    show(Puff, j, a - q.vx * (flight - behind), b - q.vy * (flight - behind) + 2 * sine(behind * 23 + j), 1,
+                         0, size / 13, 0xffffff, .85f - j * .18f);
             }
             sprite(Glow, a - 30, b - 30, 60, 60, 0, 0xff7a2a);
-            sprite(frameOf(RocketArt, int(world * 16) % 2, RocketArt.w), a - RocketArt.w * .5f, b - RocketArt.h * .5f,
-                   0, 0, angle(q.vy, q.vx), 0xffffff, 1, foeSheet);
+            show(Rocket, int(world * 16), a, b, sign(q.vx), angle(q.vy, mag(q.vx)));
         }
         else if (q.ttl > 0)
         {
             float a = q.x - offset, b = q.y;
             sprite(Glow, a - 21, b - 21, 42, 42, 0, scarlet);
-            sprite(Star, a - 9, b - 9, 18, 18, world * 11, 0xff663f);
-            box(a - 2, b - 2, 4, 4, ivory);
+            show(Shuriken, 0, a, b, 1, world * 11);
         }
     for (auto &q : blasts)
         if (q.ttl > 0)
         {
             const bool wide = q.radius > impactBlast;
-            float grow = q.ttl > .34f ? .6f : 1, size = grow * (wide ? 1.5f : 1), w = BurstArt.w * size,
-                  h = BurstArt.h * size, glow = wide ? q.radius * 1.35f : 55;
+            const float grow = q.ttl > .34f ? .6f : 1, glow = wide ? q.radius * 1.35f : 55;
+            const int frame = once(Burst, 1 - q.ttl / .4f);
             sprite(Glow, q.x - offset - glow, q.y - glow, glow * 2, glow * 2, 0, 0xff9a2e, low(1, q.ttl * 5));
             // Smaller bursts fill the area that a cut rocket reaches.
             for (int j = 0; wide && j < 9; ++j)
             {
                 const float t = j * pi * 2 / 9, reach = q.radius * grow * (j % 2 ? .76f : .6f);
-                const float s = j % 2 ? .62f : .85f, bw = BurstArt.w * s, bh = BurstArt.h * s;
-                sprite(BurstArt, rounded(q.x - offset + cosine(t) * reach - bw / 2),
-                       rounded(q.y + sine(t) * reach - bh / 2), bw, bh, 0, 0xffffff, low(1, q.ttl * 7), foeSheet);
+                show(Burst, frame, rounded(q.x - offset + cosine(t) * reach), rounded(q.y + sine(t) * reach), 1, 0,
+                     j % 2 ? .62f : .85f);
             }
-            sprite(BurstArt, rounded(q.x - offset - w / 2), rounded(q.y - h / 2), w, h, 0, 0xffffff, low(1, q.ttl * 7),
-                   foeSheet);
+            show(Burst, frame, rounded(q.x - offset), rounded(q.y), 1, 0, wide ? 1.5f : 1);
         }
     // Dust rolls outwards from his feet.
     if (quake > 0)
     {
         const float t = 1 - quake / quakeTime, ground = plats[0].y;
-        for (int j = 0; j < 20; ++j)
+        // His footsteps in the entrance raise less of it than his landings.
+        for (int j = 0; j < (entrance > 0 ? 8 : 20); ++j)
         {
             const int side = j % 2 ? 1 : -1, k = j / 2;
             const float size = (15 + j * 7 % 11) * (.7f + t), rise = (10 + j * 13 % 34) * sine(low(1, t * 1.3f) * pi * .6f);
-            sprite(PuffArt, rounded(quakeX - offset + side * (22 + k * 5 + t * (30 + k * 15)) - size / 2),
-                   rounded(ground - rise - size * .6f), size, size, 0, j % 3 ? 0xd9d2f2 : 0xffffff,
-                   low(.95f, (1 - t) * 2.2f), foeSheet);
+            show(Puff, j, rounded(quakeX - offset + side * (22 + k * 5 + t * (30 + k * 15))), rounded(ground - rise - size * .1f), 1,
+                 0, size / 13, j % 3 ? 0xd9d2f2 : 0xffffff, low(.95f, (1 - t) * 2.2f));
         }
     }
     crumbleFront(offset);
@@ -971,6 +1007,11 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    if (entrance > 0)
+    {
+        title();
+        return;
+    }
     // A flashing sign at the edge of the screen shows where a crow is about to come in.
     for (auto &c : crows)
         if (c.live && c.wait > 0)
@@ -1164,7 +1205,7 @@ inline void Run::render()
     else
         scene();
     overlay();
-    for (int i = 0; i < 2; ++i)
+    for (int i = entrance > 0 && mode == Running ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);

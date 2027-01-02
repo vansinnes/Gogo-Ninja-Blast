@@ -4,7 +4,7 @@ namespace blast
 {
 // Art for the living stages, in art/Living.png, painted by tools/draw_living.py at twice the game's size.
 // livingSheet is that texture's index in the ART list in main.gd.
-inline constexpr int livingSheet = 10;
+inline constexpr int livingSheet = 9;
 inline constexpr Tile BoltArt = {0, 0, 128, 480};      // Four bolts, each boltStep from the last. They strike at the middle of the bottom edge.
 inline constexpr Tile PostArt = {540, 0, 112, 208};    // A lantern post. Its arm points right, and its hook is at (100, 18).
 inline constexpr Tile LanternArt = {660, 0, 56, 76};   // Four frames of a red lantern, each lanternStep from the last. It hangs from (28, 2).

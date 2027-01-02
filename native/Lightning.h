@@ -64,6 +64,12 @@ inline bool Run::aimBolt()
         if (miss >= best || at < cam + strikeMargin || at > cam + 640 - strikeMargin || !solid(at, q.y + 4) ||
             !solid(at - strikeRoom + 2, q.y + 4) || !solid(at + strikeRoom - 2, q.y + 4))
             continue;
+        // Nor does stepping out lead onto a roof that is about to.
+        bool firm = true;
+        for (int j = 0; j < nw; ++j)
+            firm = firm && (at + strikeRoom < weak[j].x || at - strikeRoom > weak[j].x + weak[j].w);
+        if (!firm)
+            continue;
         best = miss;
         sky.x = at;
         sky.roof = q.y;
