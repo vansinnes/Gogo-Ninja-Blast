@@ -1,5 +1,6 @@
 #pragma once
 #include "Sprites.h"
+#include "Living.h"
 namespace blast
 {
 #ifdef __wasm__
@@ -113,6 +114,12 @@ enum Cue
     Loose,
     Rainfall,
     Moonsplit,
+    // 16 to 19 belong to the Oni King's entrance.
+    Thunder = 20,
+    Creak,
+    Collapse,
+    Snip,
+    Ignite,
     Count
 };
 enum Kind
@@ -384,6 +391,11 @@ struct Run
     // Burn marks and cracks left by the fight.
     Mark marks[16]{};
     int markId = 0;
+    // The living stages: lightning (Lightning.h), roofs that collapse (Crumble.h) and lanterns (Lanterns.h).
+    Sky sky;
+    Weak weak[maxWeak]{};
+    Lantern lanterns[maxLanterns]{};
+    int nw = 0, nl = 0;
     float random()
     {
         seed = int((unsigned(seed) * 1664525u + 1013904223u) & 0x7fffffffu);
@@ -504,6 +516,9 @@ struct Run
                 end += v.width;
             }
         }
+        setSky();
+        setCrumble();
+        setLanterns();
         auto q = plats[save];
         x = q.x + (save ? 40 : 76);
         y = q.y;
@@ -1752,11 +1767,16 @@ struct Run
             if (daze <= 0 && mag(dx) > 2)
                 face = sign(dx);
             platforms();
+            crumble();
             move(queued);
             queued = 0;
             moveScarf();
             if (mode == Running)
                 foes();
+            if (mode == Running)
+                lightning();
+            if (mode == Running)
+                swingLanterns();
         }
     }
     void render();
@@ -1775,6 +1795,18 @@ struct Run
     void army();
     void arrowRain();
     void cutlineArt(const Enemy &v, float a, float b);
+    void setSky();
+    void lightning();
+    void skyBack(float offset);
+    void skyFront(float offset);
+    void setCrumble();
+    void crumble();
+    void crumbleBack(float offset);
+    void crumbleFront(float offset);
+    void setLanterns();
+    void swingLanterns();
+    void lanternsBack(float offset);
+    void lanternsFront(float offset);
     void overlay();
     void devPanel();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,

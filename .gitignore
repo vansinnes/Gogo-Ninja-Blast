@@ -18,3 +18,6 @@ native/godot-cpp/
 bin/*.exp
 bin/*.lib
 bin/*.pdb
+
+# Test copy of the library source
+native/.TestCanvas.cpp

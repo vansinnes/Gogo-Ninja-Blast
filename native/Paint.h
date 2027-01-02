@@ -5,6 +5,9 @@
 #include "Boss.h"
 #include "Scarf.h"
 #include "Storm.h"
+#include "Lightning.h"
+#include "Crumble.h"
+#include "Lanterns.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -675,6 +678,7 @@ inline void Run::scene()
             sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
     worldQuad = count;
+    skyBack(offset);
     if (stage == EclipseShrine)
         army();
     if (stage == MoonGate)
@@ -763,6 +767,8 @@ inline void Run::scene()
         if (q.type == 4 || q.type == 1)
             sprite(Spikes, a + 16, b - 20);
     }
+    crumbleBack(offset);
+    lanternsBack(offset);
     actorQuad = count;
     for (int i = 0; i < ng; ++i)
     {
@@ -930,6 +936,9 @@ inline void Run::scene()
                    low(.95f, (1 - t) * 2.2f), foeSheet);
         }
     }
+    crumbleFront(offset);
+    lanternsFront(offset);
+    skyFront(offset);
     float px = rounded(x - offset), py = rounded(y);
     if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0))
         ninja(px, py);

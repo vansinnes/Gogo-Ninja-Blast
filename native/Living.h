@@ -1,0 +1,36 @@
+#pragma once
+#include "Sprites.h"
+namespace blast
+{
+// Art for the living stages, in art/Living.png, painted by tools/draw_living.py at twice the game's size.
+// livingSheet is that texture's index in the ART list in main.gd.
+inline constexpr int livingSheet = 10;
+inline constexpr Tile BoltArt = {0, 0, 128, 480};      // Four bolts, each boltStep from the last. They strike at the middle of the bottom edge.
+inline constexpr Tile PostArt = {540, 0, 112, 208};    // A lantern post. Its arm points right, and its hook is at (100, 18).
+inline constexpr Tile LanternArt = {660, 0, 56, 76};   // Four frames of a red lantern, each lanternStep from the last. It hangs from (28, 2).
+inline constexpr Tile JadeLanternArt = {660, 80, 56, 76}; // The same in pale green.
+inline constexpr Tile WreckArt = {660, 160, 96, 48};   // A broken lantern on the ground: three frames as it burns down, each wreckStep on.
+inline constexpr Tile StrikeArt = {540, 212, 160, 112}; // Where a bolt lands, on the bottom edge: three frames, each strikeStep on.
+inline constexpr Tile SparkArt = {540, 330, 64, 64};   // Crackling charge: six frames, each sparkStep on.
+inline constexpr Tile RubbleArt = {540, 400, 40, 40};  // Eight pieces, each rubbleStep on, and a row for each of the first four stages.
+inline constexpr Tile CrackArt = {0, 584, 256, 64};    // Cracks along the top of a roof, from few to many: three, each crackStep on.
+inline constexpr int boltStep = 132, lanternStep = 60, wreckStep = 100, strikeStep = 164, sparkStep = 68,
+                     rubbleStep = 44, crackStep = 264;
+// The storm over a stage.
+struct Sky
+{
+    float unused = 0;
+};
+// A part of a roof that falls in when the ninja stands on it.
+struct Weak
+{
+    float x, w;
+    int plat;
+};
+constexpr int maxWeak = 16;
+struct Lantern
+{
+    float x, y;
+};
+constexpr int maxLanterns = 32;
+} // namespace blast

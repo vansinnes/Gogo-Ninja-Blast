@@ -7,9 +7,9 @@ const CONFIRM := 32
 const PAUSE := 64
 const RUNNING := 2
 const PAUSED := 3
-const MUTE_FLAG := 65536
+const MUTE_FLAG := 1073741824
 const DEV_MENU := 8192
-const QUIET_FLAG := 131072
+const QUIET_FLAG := 536870912
 const COMMAND_SIZE := 12
 const ART: Array[Texture2D] = [
 	preload("res://art/Sprites.png"),
@@ -20,6 +20,9 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Boss.png"),
 	preload("res://art/Ninja.png"),
 	preload("res://art/Storm.png"),
+	null,
+	null,
+	preload("res://art/Living.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -86,8 +89,9 @@ func _ready() -> void:
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
 	music = make_player(track, linear_to_db(0.38))
-	for i in range(16):
-		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
+	for i in range(25):
+		var path := "res://audio/Cue%02d.wav" % i
+		effects.append(make_player(load(path) if ResourceLoader.exists(path) else null))
 	Input.joy_connection_changed.connect(on_pad_connection)
 
 func make_player(stream: AudioStream, volume := 0.0) -> AudioStreamPlayer:

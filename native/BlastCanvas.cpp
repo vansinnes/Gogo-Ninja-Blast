@@ -47,7 +47,7 @@ public:
 
     int sound_flags()
     {
-        int flags = game.sounds | (game.muted ? 65536 : 0) | (game.quiet ? 131072 : 0);
+        int flags = game.sounds | (game.muted ? 1 << 30 : 0) | (game.quiet ? 1 << 29 : 0);
         game.sounds = 0;
         return flags;
     }
