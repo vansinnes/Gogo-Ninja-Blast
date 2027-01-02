@@ -23,6 +23,7 @@ protected:
         ClassDB::bind_method(D_METHOD("marks"), &BlastCanvas::marks);
         ClassDB::bind_method(D_METHOD("set_layered", "on"), &BlastCanvas::set_layered);
         ClassDB::bind_method(D_METHOD("advance", "seconds", "held", "pressed", "mouse"), &BlastCanvas::advance);
+        ClassDB::bind_method(D_METHOD("set_pad", "kind", "aim"), &BlastCanvas::set_pad);
         ClassDB::bind_method(D_METHOD("sound_flags"), &BlastCanvas::sound_flags);
         ClassDB::bind_method(D_METHOD("wants_fullscreen"), &BlastCanvas::wants_fullscreen);
     }
@@ -34,6 +35,14 @@ public:
         game.render();
         // The open dev menu counts as a pause, so the mouse pointer is visible on it.
         return game.devOpen ? blast::Paused : game.mode;
+    }
+
+    // The kind of controller in use, as in blast::Pad, and where its right stick points.
+    void set_pad(int kind, Vector2 aim)
+    {
+        game.pad = kind;
+        game.stickX = aim.x;
+        game.stickY = aim.y;
     }
 
     int sound_flags()

@@ -1011,6 +1011,9 @@ inline void Run::scene()
         box(0, 0, 640, 360, navy, 1 - world / .4f);
     if (mode == Running)
     {
+        // A controller has no pointer, so the crosshair stays near the ninja, where he aims.
+        const float mx = pad ? rounded(px + cosine(aim) * 62) : this->mx;
+        const float my = pad ? rounded(chest() + viewDrop() + sine(aim) * 62) : this->my;
         for (int s = -1; s <= 1; s += 2)
         {
             box(mx + s * 8 - 3, my - 1, 7, 3, navy);
@@ -1026,17 +1029,27 @@ inline void Run::overlay()
     if (mode == Instructions)
     {
         box(0, 0, 640, 360, navy, .8f);
-        box(125, 37, 390, 286, navy, .98f);
-        box(125, 37, 390, 2, scarlet);
-        label("CONTROLS", 320, 59, 3, ivory);
+        box(66, 37, 508, 286, navy, .98f);
+        box(66, 37, 508, 2, scarlet);
+        label("CONTROLS", 320, 51, 3, ivory);
+        // The buttons are named by where they are, so they match what is printed on each kind of controller.
+        const char *face[][3] = {{"A / LB", "X / RT", "B / LT"},
+                                 {"A / LB", "X / RT", "B / LT"},
+                                 {"CROSS / L1", "SQUARE / R2", "CIRCLE / L2"},
+                                 {"B / L", "Y / ZR", "A / ZL"}};
+        const char *pads[] = {"L STICK / D-PAD", face[pad][0], "R STICK", face[pad][1], "DOWN", face[pad][2],
+                              pad == PlayStationPad ? "OPTIONS" : pad == NintendoPad ? "+" : "MENU", "-"};
         const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "S / DOWN", "SHIFT", "ESC / P", "M / F / G"};
         const char *act[] = {"MOVE LEFT / RIGHT",     "JUMP / DOUBLE JUMP",   "AIM KATANA",
                              "SLASH / HOLD TO CHAIN", "CROUCH / SNEAK", "DASH THROUGH ATTACKS", "PAUSE",
                              "SOUND / SCREEN / GRAPHICS"};
+        label("KEYBOARD", 82, 82, 1, amber, false);
+        label("CONTROLLER", 180, 82, 1, amber, false);
         for (int i = 0; i < 8; ++i)
         {
-            label(keys[i], 153, 97 + i * 17, 1.5f, cyan, false);
-            label(act[i], 283, 97 + i * 17, 1.5f, ivory, false);
+            label(keys[i], 82, 97 + i * 16, 1.5f, pad ? 0x6f86b8 : cyan, false);
+            label(pads[i], 180, 97 + i * 16, 1.5f, pad ? cyan : 0x6f86b8, false);
+            label(act[i], 326, 97 + i * 16, 1.5f, ivory, false);
         }
         label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 226, 1, amber);
         label("CROUCH UNDER STARS AND ROCKETS.", 320, 235, 1, amber);
@@ -1050,9 +1063,9 @@ inline void Run::overlay()
     {
         box(0, 0, 640, 360, navy, .78f);
         label("PAUSED", 320, 94, 4, ivory);
-        button(230, 151, "RESUME");
-        button(230, 187, "CONTROLS", false);
-        button(230, 223, "QUIT RUN", false);
+        button(230, 151, "RESUME", pauseRow == 0);
+        button(230, 187, "CONTROLS", pauseRow == 1);
+        button(230, 223, "QUIT RUN", pauseRow == 2);
     }
     else if ((mode == Dead && delay <= 0) || mode == Won || mode == Cleared)
     {
@@ -1100,7 +1113,7 @@ inline void Run::devPanel()
             label(names[i - LevelRow], devX + 28, b + 7, 1, ivory, false);
         }
     }
-    label("ENTER OR CLICK. ESC CLOSES.", 320, 288, 1, cyan);
+    label(pad ? "JUMP PICKS. DASH CLOSES." : "ENTER OR CLICK. ESC CLOSES.", 320, 288, 1, cyan);
 }
 inline void Run::render()
 {

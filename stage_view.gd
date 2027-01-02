@@ -109,6 +109,7 @@ var slow := 0.0
 var settle := 0.0
 var longest_frame := 0.0
 var toast := 0.0
+var toast_text := ""
 var layers: Array[Layer] = []
 var views: Array[SubViewport] = []
 var scenery_view: SubViewport
@@ -280,8 +281,12 @@ func next_quality() -> void:
 
 func set_quality(level: int) -> void:
 	quality = level
-	toast = 2.0
+	say(QUALITY_NAMES[level])
 	watch_again()
+
+func say(text: String) -> void:
+	toast_text = text
+	toast = 2.0
 
 # The first seconds of a stage or setting are not judged, because its shaders are still being prepared.
 # A monitor that shows fewer than 50 pictures a second lowers the bar.
@@ -593,11 +598,11 @@ func paint_hud(item: CanvasItem) -> void:
 	item.draw_set_transform(Vector2.ZERO)
 	paint_toast(item)
 
-# Names the graphics setting for a moment after it changes.
+# Shows a short message for a moment, such as the graphics setting after it changes.
 func paint_toast(item: CanvasItem) -> void:
 	if toast <= 0.0:
 		return
-	var text := QUALITY_NAMES[quality]
+	var text := toast_text
 	var left := 320.0 - text.length() * 3.0
 	item.draw_rect(Rect2(left - 8, 334, text.length() * 6 + 15, 17), Color(0.03, 0.05, 0.16, 0.85))
 	for i in text.length():

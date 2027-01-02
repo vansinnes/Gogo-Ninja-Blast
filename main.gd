@@ -2,8 +2,11 @@ extends Node2D
 
 # These bit values are shared with the simulation's Key enum.
 const SLASH := 8
+const DODGE := 16
+const CONFIRM := 32
 const PAUSE := 64
 const RUNNING := 2
+const PAUSED := 3
 const MUTE_FLAG := 65536
 const DEV_MENU := 8192
 const QUIET_FLAG := 131072
@@ -29,8 +32,29 @@ const KEYS := {
 	KEY_F: 1024, KEY_F11: 1024,
 	KEY_DOWN: 4096, KEY_S: 4096,
 }
+# Buttons are known by their place, so these fit every make of controller: A is the bottom one.
+# A also confirms in menus. B and Start depend on what is on screen, in pad_action().
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: 4 | CONFIRM, JOY_BUTTON_LEFT_SHOULDER: 4,
+	JOY_BUTTON_X: SLASH, JOY_BUTTON_RIGHT_SHOULDER: SLASH,
+	JOY_BUTTON_BACK: 256,
+	JOY_BUTTON_DPAD_LEFT: 1, JOY_BUTTON_DPAD_RIGHT: 2,
+	JOY_BUTTON_DPAD_UP: 2048, JOY_BUTTON_DPAD_DOWN: 4096,
+}
+# Axis, direction, action, and how far it goes before it counts. Up and down need a clearer push than walking.
+const PAD_AXES := [
+	[JOY_AXIS_LEFT_X, -1, 1, 0.35], [JOY_AXIS_LEFT_X, 1, 2, 0.35],
+	[JOY_AXIS_LEFT_Y, -1, 2048, 0.6], [JOY_AXIS_LEFT_Y, 1, 4096, 0.6],
+	[JOY_AXIS_TRIGGER_LEFT, 1, DODGE, 0.4], [JOY_AXIS_TRIGGER_RIGHT, 1, SLASH, 0.4],
+]
+const AIM_DEADZONE := 0.35
+# The kind of controller in use, shared with the simulation's Pad enum.
+enum { NO_PAD, XBOX, PLAYSTATION, NINTENDO }
 
 var canvas
+var pad := NO_PAD
+var pad_device := -1
+var pad_aim := Vector2.ZERO
 var stage_view: StageView
 var commands := PackedFloat32Array()
 var down := {}
@@ -45,7 +69,7 @@ func _ready() -> void:
 		push_error("GoGo Ninja Blast needs the bundled GDExtension for a 64-bit Windows or Linux editor.")
 		return
 	var extension = ClassDB.instantiate("BlastCanvas")
-	if extension == null or not extension.has_method("frame_commands"):
+	if extension == null or not extension.has_method("set_pad"):
 		if is_instance_valid(extension):
 			extension.free()
 		push_error("GoGo Ninja Blast could not initialize its game library. Open the complete updated project folder.")
@@ -64,6 +88,7 @@ func _ready() -> void:
 	music = make_player(track, linear_to_db(0.38))
 	for i in range(16):
 		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
+	Input.joy_connection_changed.connect(on_pad_connection)
 
 func make_player(stream: AudioStream, volume := 0.0) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
@@ -78,6 +103,15 @@ func is_dev_key(event: InputEventKey) -> bool:
 		or event.physical_keycode in [KEY_SECTION, KEY_QUOTELEFT]
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		# Controllers are heard even while another window is in front.
+		if focused:
+			pad_input(event)
+		return
+	# A nudge of the desk is not a change of mind, so the mouse has to really move.
+	if event is InputEventKey or event is InputEventMouseButton \
+			or (event is InputEventMouseMotion and event.relative.length() > 2.0):
+		pad = NO_PAD
 	if event is InputEventKey and is_dev_key(event):
 		if event.pressed and not event.echo:
 			pressed |= DEV_MENU
@@ -87,6 +121,76 @@ func _input(event: InputEvent) -> void:
 		record_input(event.keycode, KEYS[event.keycode], event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		record_input(-1, SLASH, event.pressed)
+
+func pad_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		var action := pad_action(event.button_index)
+		if action == 0:
+			return
+		if event.pressed:
+			use_pad(event.device)
+		record_input(pad_id(event.device, event.button_index), action, event.pressed)
+		return
+	if event.axis == JOY_AXIS_RIGHT_X or event.axis == JOY_AXIS_RIGHT_Y:
+		if absf(event.axis_value) > AIM_DEADZONE:
+			use_pad(event.device)
+		if event.device == pad_device:
+			pad_aim[0 if event.axis == JOY_AXIS_RIGHT_X else 1] = event.axis_value
+		return
+	for i in PAD_AXES.size():
+		var rule: Array = PAD_AXES[i]
+		if rule[0] != event.axis:
+			continue
+		var id := pad_id(event.device, 100 + i)
+		var push: float = event.axis_value * rule[1]
+		# It lets go a little later than it takes hold, so a shaky thumb does not press twice.
+		if not down.has(id) and push > rule[3]:
+			use_pad(event.device)
+			record_input(id, rule[2], true)
+		elif down.has(id) and push < rule[3] - 0.1:
+			record_input(id, rule[2], false)
+
+# Keys have positive ids and the mouse has -1.
+func pad_id(device: int, control: int) -> int:
+	return -1000 * (device + 1) - control
+
+func pad_action(button: int) -> int:
+	match button:
+		JOY_BUTTON_B:
+			return DODGE if mode == RUNNING else PAUSE
+		JOY_BUTTON_START:
+			return PAUSE if mode == RUNNING or mode == PAUSED else CONFIRM
+	return PAD_BUTTONS.get(button, 0)
+
+func use_pad(device: int) -> void:
+	if device != pad_device:
+		pad_device = device
+		pad_aim = Vector2.ZERO
+	if pad != NO_PAD:
+		return
+	var title := Input.get_joy_name(device).to_lower()
+	pad = XBOX
+	for word: String in ["playstation", "dualsense", "dualshock", "sony", "ps3", "ps4", "ps5"]:
+		if word in title:
+			pad = PLAYSTATION
+	for word: String in ["nintendo", "switch", "joy-con"]:
+		if word in title:
+			pad = NINTENDO
+
+func on_pad_connection(device: int, connected: bool) -> void:
+	if connected:
+		stage_view.say("CONTROLLER CONNECTED")
+		return
+	for id: int in down.keys():
+		if id <= pad_id(device, 0) and id > pad_id(device + 1, 0):
+			down.erase(id)
+	if device == pad_device:
+		# Wait for the player when the batteries run out in the middle of a fight.
+		if pad != NO_PAD and mode == RUNNING:
+			pressed |= PAUSE
+		pad_device = -1
+		pad_aim = Vector2.ZERO
+		stage_view.say("CONTROLLER DISCONNECTED")
 
 func record_input(id: int, action: int, is_pressed: bool) -> void:
 	if is_pressed:
@@ -99,6 +203,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focused = false
 		down.clear()
+		pad_aim = Vector2.ZERO
 		pressed = PAUSE if mode == RUNNING else 0
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focused = true
@@ -110,12 +215,15 @@ func _process(delta: float) -> void:
 	for action in down.values():
 		held |= int(action)
 	canvas.set_layered(stage_view.quality > StageView.CLASSIC)
-	mode = canvas.advance(delta, held, pressed, get_local_mouse_position())
+	canvas.set_pad(pad, pad_aim if pad_aim.length() > AIM_DEADZONE else Vector2.ZERO)
+	# The mouse is kept off the buttons on screen while a controller is in use.
+	var mouse := get_local_mouse_position() if pad == NO_PAD else Vector2(-99, -99)
+	mode = canvas.advance(delta, held, pressed, mouse)
 	commands = canvas.frame_commands()
 	stage_view.show_frame(canvas, commands, delta)
 	queue_redraw()
 	pressed = 0
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if mode == RUNNING and focused else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if (mode == RUNNING or pad != NO_PAD) and focused else Input.MOUSE_MODE_VISIBLE
 	if canvas.wants_fullscreen():
 		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
