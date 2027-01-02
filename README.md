@@ -6,6 +6,7 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | --- | --- | --- |
 | A / D or arrow keys | Left stick or D-pad | Move |
 | Space or W | A or LB | Jump / double jump |
+| Move into a wall in the air, then Space | Left stick, then A | Climb, slide and wall jump |
 | Mouse and left click | Right stick, and X, RB or RT | Aim and slash. Hold to chain slashes |
 | S or Down | Down | Crouch. Move while crouched to sneak |
 | Shift | B or LT | Dash |
@@ -32,6 +33,8 @@ Press **§** (the key left of 1) for the hidden dev menu, which pauses the game.
 - **Go to level**: starts a new run at any of the five stages.
 
 The ninja carries his katana in a scabbard behind his back. Every slash is one motion: he pulls it over his shoulder and cuts through your aim. A double jump is a set of two front flips, and you can slash or dash out of it.
+
+Walls are solid, and he can climb them. Move into one in the air and he runs a little way up it, then slides down with his katana in the wall. Jump kicks him off to the other side, and steering away or a dash lets go. Hold down to slide faster. A wall helps only once: to run up again, or for a full kick, he has to reach another wall or the ground. So kick from wall to wall. Each of the first four stages has two climbs like that, with gems on the way. In Jade Falls and Ember Keep some of the walls have thorns, which are deadly.
 
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 
@@ -77,6 +80,8 @@ The stages themselves are alive:
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 
 `native/Opening.h` directs the Oni King's entrance, with all its times at the top. `tools/draw_entrance.py` paints his title card, `art/Entrance.png`, and writes `native/Entrance.h`. `tools/make_entrance_sounds.py` makes `audio/Cue16.wav` to `Cue19.wav`.
+
+The moves on walls, the towers and their shafts are in `native/Climb.h`. The `towers`, `thorns`, `treasures` and `guests` tables there say what stands where. `tools/make_climb_sounds.py` makes `audio/Cue25.wav` and `Cue26.wav`.
 
 The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumble.h` and the lanterns in `native/Lanterns.h`. The `flaws` and `lanternPosts` tables there say where the weak roofs and the lanterns are. `tools/draw_living.py` paints `art/Living.png` and makes the sounds `audio/Cue20.wav` to `Cue24.wav`.
 

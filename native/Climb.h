@@ -294,12 +294,14 @@ inline void Run::look(bool jump)
         perch = perchGoal = y;
     follow(perch, perchSpeed, perchGoal, 7);
     const float high2 = low(bound((110 - perch) * 1.43f, 0, high(0, 205 - perch)), 290 - y);
-    const float rise = high(high(0, 86 - y) * .84f, high2);
+    const float base = high(high(0, 86 - y) * .84f, high2);
     const int in = shaft();
     steady = bound(steady + (in >= 0 && y < plats[plats[in].base].y - 20 ? 2.5f : -2.5f) * dt, 0, 1);
     if (in >= 0)
         shaftX = (plats[in].x + plats[in].w + plats[plats[in].base].x + plats[plats[in].base].w) / 2;
     const float ease = steady * steady * (3 - 2 * steady);
+    // In a shaft he stays in the middle of the screen, so that he sees what waits above him.
+    const float rise = base + (high(0, 200 - y) - base) * ease;
     const float goal = bound(x - 202 + (shaftX - 290 - x + 202) * ease, 0, end - 640);
     if (jump)
     {
