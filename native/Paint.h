@@ -3,7 +3,7 @@
 #include "Temple.h"
 #include "Foes.h"
 #include "Boss.h"
-#include "Hero.h"
+#include "HeroFrames.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -270,107 +270,168 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
         dizzy(a + v.dir * 4, b - 116);
 }
 // The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
+// Everything is placed as if he faced right, in art pixels from that point, and mirrored at the end.
 inline void Run::ninja(float px, float py)
 {
     const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
-    // Turns from one angle to another the short way round.
-    const auto swivel = [&](float from, float to, float t) {
-        return from + angle(sine(to - from), cosine(to - from)) * bound(t, 0, 1);
+    const bool cutting = slash > 0, returning = !cutting && sheathed < 1, flipping = flip > 0;
+    const bool moving = mag(vx) > 20;
+    const int side = cutting ? slashDir : flipping ? flipDir : face;
+    const float spent = slashTime - slash;
+
+    // Pick the frame. Those without the sword arm come in the same order.
+    int frame, bare;
+    const auto use = [&](int full, int cut, int i) {
+        frame = full + i;
+        bare = cut + i;
     };
-    const bool flipping = flip > 0, moving = mag(vx) > 20;
-    const int side = flipping ? flipDir : face;
-    int pose = floorId < 0 ? (vy < 0 ? 8 : 9) : moving ? 2 + int(world * 15) % 6 : int(world * 2) % 2;
-    Tile body = frameOf(Hero, pose, 50);
+    float spin = 0;
     if (crouch)
-        body = frameOf(HeroCrouch, moving ? 2 + int(world * 9) % 2 : int(world * 2) % 2, 50);
-    const float duck = crouch ? 11.f : 0.f, middle = py - 22;
-    // He leaves and ends the flips upright, and is curled up in between.
-    const float turned = flipping ? flipTurns * 2 * pi * (1 - flip / flipTime) : 0.f, spin = side * turned;
-    const bool curled = turned > .5f && turned < flipTurns * 2 * pi - .5f;
-    // A point and an angle on his body, after the flip has turned them. Both are given facing right.
-    const auto onBody = [&](float dx, float dy, float &a, float &b) {
-        a = px + side * dx * cosine(spin) - dy * sine(spin);
-        b = middle + side * dx * sine(spin) + dy * cosine(spin);
-    };
-    const auto figure = [&](float rot, int tint, float alpha) {
-        if (curled)
-            sprite(Tuck, px - 18, middle - 18, 36 * side, 36, rot, tint, alpha, heroSheet);
+    {
+        if (moving)
+            use(hero::Sneak, hero::SneakCut, int(world * 13) % 8);
         else
-            sprite(body, px - 25, middle - 24, 50 * side, 48, rot, tint, alpha);
+            use(hero::Crouch, hero::CrouchCut, int(world * 4) % 4);
+    }
+    else if (floorId < 0)
+        use(hero::Air, hero::AirCut, vy < -230 ? 0 : vy < -60 ? 1 : vy < 90 ? 2 : vy < 330 ? 3 : 4);
+    else if (moving)
+    {
+        // He runs backwards when he aims behind him.
+        const int i = int(world * 28) % 12;
+        use(hero::Run, hero::RunCut, vx * side < 0 ? 11 - i : i);
+    }
+    else if (cutting || (returning && sheathed < .45f))
+        use(hero::Strike, hero::StrikeCut, spent < cutStart ? 0 : spent < cutStart + .04f ? 1 : 2);
+    else if (landed > 0)
+        use(hero::Land, hero::LandCut, int(bound((1 - landed / landTime) * 3, 0, 2)));
+    else
+        use(hero::Idle, hero::IdleCut, int(world * 8) % 8);
+    if (flipping)
+    {
+        // He unfolds at both ends of the flips and is curled up in between.
+        const float total = flipTurns * 2 * pi, turned = total * (1 - flip / flipTime), left = total - turned;
+        frame = turned < .5f ? hero::Unfold
+                : left < .5f ? hero::Unfold + 2
+                : left < .95f ? hero::Unfold + 1
+                              : hero::Flip + int(turned / (2 * pi) * hero::spins + .5f) % hero::spins;
+        spin = turned;
+    }
+    else if (dash > 0 && !cutting && !returning)
+        frame = hero::Dash + int(world * 20) % 2;
+    const bool armed = cutting || (returning && !flipping && dash <= 0);
+    if (armed)
+        frame = bare;
+    const auto &at = hero::joints[frame];
+
+    const auto body = [&](float shift, int i, int tint, float alpha) {
+        const Tile cell{i % hero::columns * hero::cellW, i / hero::columns * hero::cellH, hero::cellW, hero::cellH};
+        const float left = side > 0 ? hero::originX : hero::cellW - hero::originX;
+        sprite(cell, px + shift - left * .5f, py - hero::originY * .5f, side * hero::cellW * .5f, hero::cellH * .5f, 0,
+               tint, alpha, hero::sheet);
     };
+    // Draws a tile turned by theta, with its point (jx, jy) at a, b. Godot turns a tile before it mirrors
+    // it, so theta is the same on both sides.
+    const auto part = [&](Tile q, float a, float b, float jx, float jy, float theta) {
+        const float lx = q.w * .5f - jx, ly = q.h * .5f - jy, c = cosine(theta), s = sine(theta);
+        sprite(q, px + side * (a + lx * c - ly * s) * .5f - q.w * .25f, py + (b + lx * s + ly * c) * .5f - q.h * .25f,
+               side * q.w * .5f, q.h * .5f, theta, 0xffffff, 1, hero::sheet);
+    };
+
     if (dash > 0)
         for (int j = 4; j > 0; --j)
-            sprite(body, px - 25 - j * dashDir * 13, py - 46, 50 * side, 48, 0, cyan, .52f - .09f * j);
-    for (int j = 2; curled && j > 0; --j)
-        figure(spin - side * j * .5f, cyan, .4f - .13f * j);
-    float a, b;
-    onBody(crouch ? -20.f : curled ? -21.f : -24.f, -6.5f + duck * 1.5f, a, b);
-    sprite(frameOf(Scarf, int(world * 14) % 4, 37), a - 18.5f, b - 9.5f, 37 * side, 19, spin);
-    figure(spin, 0xffffff, 1);
+            body(-j * dashDir * 13.f, frame, cyan, .52f - .09f * j);
+    if (flipping && frame < hero::Unfold)
+        for (int j = 2; j > 0; --j)
+            body(0, hero::Flip + (frame - hero::Flip + hero::spins - j * 2) % hero::spins, cyan, .34f - .1f * j);
+    part(frameOf(hero::Scarf, int(world * 15) % 8, hero::Scarf.w), at.knotX, at.knotY, 100, 28,
+         flipping ? spin - .7f : dash > 0 ? 0.f : drift);
 
-    // The scabbard hangs from his belt with its mouth forward. tip is the way it points.
-    float mouthX, mouthY;
-    onBody(5, crouch ? 15.f : 3.5f, mouthX, mouthY);
-    const float slope = crouch ? .04f : .36f, tip = (side > 0 ? pi - slope : slope) + spin;
-    const float tipX = cosine(tip), tipY = sine(tip);
-    const auto scabbard = [&] {
-        sprite(Scabbard, mouthX + tipX * 21 - 21, mouthY + tipY * 21 - 3.5f, 0, 0, tip, 0xffffff, 1, heroSheet);
-    };
-    // Draws the sword from where its guard is. Only the bare part of the blade is visible.
-    const auto sword = [&](float gx, float gy, float theta, float bare, bool hand) {
-        Tile part = Sword;
-        part.w = handleLength + int(bound(bare, 0, bladeLength));
-        const float c = cosine(theta), s = sine(theta), shift = part.w * .5f - handleLength;
-        sprite(part, gx + c * shift - part.w * .5f, gy + s * shift - 6, 0, 0, theta);
-        if (hand)
-            sprite(Fist, gx - c * 10 - 4, gy - s * 10 - 4, 0, 0, theta, 0xffffff, 1, heroSheet);
-        if (bare >= bladeLength)
-            sprite(Glint, gx + c * 35 - 5, gy + s * 35 - 4, 10, 10, theta, cyan, .92f);
-    };
-    // Where the guard is once the blade has cleared the scabbard.
-    const float clearX = mouthX - tipX * bladeLength, clearY = mouthY - tipY * bladeLength;
-    const float chestY = py - 22 + duck, way = sign(float(swings % 2) - .5f);
-    const auto swingAt = [&](float t, float &gx, float &gy, float &theta) {
-        theta = swingAim + way * blend(-1, 1.05f, t);
-        gx = px + 23 * cosine(theta);
-        gy = chestY + 23 * sine(theta);
-    };
-    scabbard();
-    float gx, gy, theta;
-    if (slash > 0)
+    // The way the scabbard points, and where the hand holds the sword while it is inside.
+    const float alongX = cosine(at.sling), alongY = sine(at.sling);
+    constexpr float hold = 9, armLong = hero::upperArm + hero::foreArm - 2.f, degree = pi / 180;
+    float handX = at.backX - alongX * hold, handY = at.backY - alongY * hold, theta = at.sling;
+    bool inFront = false;
+    if (armed)
     {
-        const float spent = slashTime - slash, out = drawTime * .55f;
-        swingAt((spent - drawTime) / (slashTime - drawTime), gx, gy, theta);
-        if (spent < out)
+        // The pull goes up and back. Then the blade turns one way only: behind him, overhead and down
+        // through the aim. The cut ends about parallel to the scabbard, so the return is one short move.
+        const float aimed = angle(sine(swingAim), cosine(swingAim) * side);
+        const auto reach = [&](float turned, float &a, float &b) {
+            a = at.shoulderX + armLong * cosine(turned);
+            b = at.shoulderY + armLong * sine(turned);
+        };
+        // On the ground the blade stops just above it.
+        const auto clear = [&](float turned) {
+            const float most = bound((-8 - at.shoulderY - armLong * sine(turned)) / (hero::bladeLong + hold), 0, 1);
+            return floorId >= 0 && cosine(turned) > 0 && sine(turned) > most ? angle(most, root(1 - most * most)) : turned;
+        };
+        const float outX = handX - alongX * 20, outY = handY - alongY * 20;
+        if (spent < pullTime)
         {
-            const float t = blend(.35f, 1, spent / out);
-            sword(blend(mouthX, clearX, t), blend(mouthY, clearY, t), tip, t * bladeLength, true);
+            const float t = blend(.3f, 1, spent / pullTime);
+            handX -= alongX * 20 * t;
+            handY -= alongY * 20 * t;
+        }
+        else if (spent < cutStart)
+        {
+            const float t = (spent - pullTime) / (cutStart - pullTime), to = aimed + hero::heads[0] * degree;
+            float a, b;
+            reach(to, a, b);
+            handX = blend(outX, a, t);
+            handY = blend(outY, b, t);
+            theta = blend(at.sling, to + 2 * pi, t);
+            inFront = theta > 1.4f * pi;
+        }
+        else if (cutting)
+        {
+            const float t = bound((spent - cutStart) * 60, 0, 4.99f);
+            theta = aimed + blend(hero::heads[int(t)], hero::heads[int(t) + 1], t - int(t)) * degree;
+            reach(theta, handX, handY);
+            theta = clear(theta);
+            inFront = true;
         }
         else
         {
-            const float t = (spent - out) / (drawTime - out);
-            sword(blend(clearX, gx, t), blend(clearY, gy, t), swivel(tip, theta, t), bladeLength, true);
-            sprite(Arc, px - 74, chestY - 74, 148, 148, swingAim, 0xffffff, low(1, slash * 15));
+            // Hold the end of the cut, then the sword goes behind him and into the scabbard.
+            const float t = (sheathed - .2f) / .5f, in = (sheathed - .7f) / .3f;
+            const float from = aimed + hero::heads[5] * degree;
+            float a, b;
+            reach(from, a, b);
+            handX = blend(a, blend(outX, handX, in), t);
+            handY = blend(b, blend(outY, handY, in), t);
+            theta = blend(clear(from), at.sling, t);
+            inFront = t < .15f;
         }
     }
-    else if (sheathed < 1)
+    const auto sword = [&] {
+        part(hero::Katana, handX + cosine(theta) * hold, handY + sine(theta) * hold, hero::grip + 4, 12, theta);
+    };
+    if (armed && !inFront)
+        sword();
+    part(hero::Scabbard, at.backX, at.backY, 4, 12, at.sling);
+    if (!armed)
+        part(hero::Hilt, at.backX, at.backY, hero::grip + 4, 12, at.sling);
+    body(0, frame, 0xffffff, 1);
+    if (!armed)
+        return;
+    if (inFront)
+        sword();
+    // Bend the arm so that the fist meets the handle.
+    const float dx = handX - at.shoulderX, dy = handY - at.shoulderY;
+    const float far = bound(root(dx * dx + dy * dy), 6, hero::upperArm + hero::foreArm - .2f);
+    const float bend = angle(root(high(0, hero::upperArm * hero::upperArm - far * far * .25f)), far * .5f);
+    const float upper = angle(dy, dx) + bend, elbowX = at.shoulderX + hero::upperArm * cosine(upper),
+                elbowY = at.shoulderY + hero::upperArm * sine(upper);
+    part(hero::Forearm, elbowX, elbowY, 10, 12, angle(handY - elbowY, handX - elbowX));
+    part(hero::UpperArm, at.shoulderX, at.shoulderY, 10, 12, upper);
+    if (cutting && spent >= cutStart)
     {
-        // Bring the tip back to the mouth, then push the blade home.
-        const float back = .5f;
-        if (sheathed < back)
-        {
-            const float t = sheathed / back;
-            swingAt(1, gx, gy, theta);
-            sword(blend(gx, clearX, t), blend(gy, clearY, t), swivel(theta, tip, t), bladeLength, true);
-        }
-        else
-        {
-            const float t = (sheathed - back) / (1 - back);
-            sword(blend(clearX, mouthX, t), blend(clearY, mouthY, t), tip, (1 - t) * (bladeLength - 1), true);
-        }
+        const int i = int((spent - cutStart) * 60);
+        if (i < 6)
+            sprite(frameOf(hero::Trail, i, hero::Trail.w), px - 75, py - (crouch ? 11 : 22) - 75, side * 150.f, 150,
+                   angle(sine(swingAim), cosine(swingAim) * side), 0xffffff, i < 4 ? 1.f : 1.4f - .2f * i, hero::sheet);
     }
-    else
-        sword(mouthX, mouthY, tip, 0, false);
 }
 inline void Run::scene()
 {
