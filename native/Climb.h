@@ -206,7 +206,7 @@ inline void Run::holdWall(int keys)
     {
         // The blade scrapes along the wall.
         if (random() < .5f)
-            sparks[sparkId++ % 180] = {hand - wallSide * 2.f, y - 40, -wallSide * (20 + random() * 110), -30 - random() * 120,
+            sparks[sparkId++ % 180] = {hand - wallSide * 2.f, y - bladeHeight, -wallSide * (20 + random() * 110), -30 - random() * 120,
                                        .12f + random() * .22f, random() < .5f ? 0xffec94 : 0xffa52e};
         scrape -= dt;
         if (scrape <= 0)
