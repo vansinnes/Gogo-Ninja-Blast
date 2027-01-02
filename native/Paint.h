@@ -213,7 +213,7 @@ inline void Run::army()
         return;
     const bool fast = v.hp <= bossLife / 2;
     const float age = v.attack > 0 ? .6f + stormTime(fast) - v.attack : .6f - v.clock;
-    sprite(Glow, 325 - 150, 101 - 150, 300, 300, 0, 0xff5a2a, bound(age * 2, 0, .75f));
+    sprite(Glow, 325 - 150, 101 - 150, 300, 300, 0, 0xff5a2a, bound(age, 0, .3f));
     for (int i = 0; i < 90; ++i)
     {
         const float flight = 1.15f, u = (age - i * .026f) / flight;
@@ -221,12 +221,12 @@ inline void Run::army()
             continue;
         const int side = i % 2 ? 1 : -1;
         const float from = 320 + side * (150 + i * 53 % 190), to = 320 - side * (i * 37 % 150 - 40);
-        const float vy = -520 + i * 29 % 90, size = .32f + i * 7 % 10 * .016f;
+        const float vy = -520 + i * 29 % 90, size = .2f + i * 7 % 10 * .012f;
         const float a = from + (to - from) * u, b = 262 + vy * u + 150 * u * u;
         const float w = ArrowArt.w * size, h = ArrowArt.h * size;
-        sprite(ArrowArt, a - w / 2, b - h / 2, w, h, angle(vy + 300 * u, to - from), 0xffffff, 1, stormSheet);
-        if (i % 3 == 0)
-            sprite(Glow, a - 14, b - 14, 28, 28, 0, 0xff7a2a, .6f);
+        sprite(ArrowArt, a - w / 2, b - h / 2, w, h, angle(vy + 300 * u, to - from), 0xb8707a, 1, stormSheet);
+        if (i % 4 == 0)
+            sprite(Glow, a - 9, b - 9, 18, 18, 0, 0xff7a2a, .5f);
     }
 }
 inline void Run::arrowRain()
@@ -254,8 +254,9 @@ inline void Run::arrowRain()
                         to = low(plats[i].x + plats[i].w, q.x - ux * d + half);
             if (to - from < 4)
                 continue;
-            sprite(Glow, from - 10, plats[i].y - 11, to - from + 20, 22, 0, scarlet, beat * fade);
-            box(from, plats[i].y, to - from, 3, scarlet, fade);
+            sprite(Glow, from - 10, plats[i].y - 11, to - from + 20, 22, 0, amber, beat * fade);
+            box(from, plats[i].y, to - from, 4, scarlet, fade);
+            box(from, plats[i].y, to - from, 1, ivory, beat * fade);
             box(from, plats[i].y - 7 * grow, 2, 8 * grow, amber, fade);
             box(to - 2, plats[i].y - 7 * grow, 2, 8 * grow, amber, fade);
         }
@@ -281,6 +282,7 @@ inline void Run::arrowRain()
         const float age = -q.ttl, left = bound((emberTime - age) * 3, 0, 1);
         const float lean = pi / 2 - q.tilt + .16f * sine(age * 70) * high(0, 1 - age * 5) + (i * 7 % 5 - 2) * .05f;
         const float c = cosine(lean), s = sine(lean), d = 24;
+        art.x += 4 * arrowStep;
         art.w -= 36;
         sprite(art, q.x - c * d - 25, floor + 1 - s * d - h / 2, 50, h, lean, age > .5f ? 0xb07a78 : 0xffffff, left, stormSheet);
         if (age < .16f)
@@ -333,7 +335,7 @@ inline void Run::cutlineArt(const Enemy &v, float a, float b)
     for (int side = -1; side <= 1; side += 2)
         for (int j = 2; j >= 0; --j)
         {
-            const float front = 24 + cutSpeed * cutAge - j * 34, length = low(front, 330), h = j ? 30.f - j * 5 : 27.f;
+            const float front = 24 + cutSpeed * cutAge - j * 34, length = low(front, 330), h = j ? 36.f - j * 6 : 32.f;
             if (front < 30 || front - length > 640)
                 continue;
             Tile art = CutArt;
@@ -376,7 +378,7 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
         Tile fire = FlameArt;
         fire.x += (int(world * 12) + j * 5) % 6 * flameStep;
         const float swell = roar > 0 ? 1.7f : 1, tall = (58 + j * 17 % 30 - mag(float(j - 5)) * 7) * swell;
-        sprite(fire, a + (j - 5) * 11 - 17, b + 2 - tall, 34, tall, (j - 5) * .05f, 0xff4a5c, .62f, stormSheet);
+        sprite(fire, a + (j - 5) * 11 - 17, b + 2 - tall, 34, tall, (j - 5) * .05f, 0xff6a5c, .45f, stormSheet);
     }
     if (roar > 0)
     {
@@ -385,7 +387,7 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
         {
             const float u = (t - j * .22f) / .55f, size = 60 + 560 * u;
             if (u > 0 && u < 1)
-                sprite(RingArt, a - size / 2, b - 70 - size / 2, size, size, j * 2.f, 0xffffff, 1 - u, stormSheet);
+                sprite(RingArt, a - size / 2, b - 70 - size / 2, size, size, j * 2.f, 0xff8a90, 1 - u, stormSheet);
         }
         sprite(Glow, a - 120, b - 190, 240, 240, 0, scarlet, .9f);
         a += rounded(2 * sine(world * 90));
@@ -403,7 +405,7 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
         pose = oni::Squat;
     else if (type == Cutline && (striking || v.clock < cutLead))
     {
-        pose = striking ? oni::Charge + 1 : int(oni::Squat);
+        pose = striking ? oni::Charge + 1 : int(oni::Low);
         // He spins with the cut before he holds the end of it.
         if (striking && cutAge < .18f && int(cutAge / .045f) % 2)
             facing = -facing;
@@ -781,6 +783,15 @@ inline void Run::scene()
             for (int j = 0, n = toughness(k); j < n; ++j)
                 box(a - n * 4 + j * 8, b + (hovers(k) ? 4 : 3), 7, 2, j < v.hp ? scarlet : navy);
     }
+    for (auto &c : crows)
+        if (c.live && c.wait <= 0)
+        {
+            const float a = rounded(c.x - offset), b = rounded(c.y);
+            const int pose = int(c.x * .045f + 4096) % 4;
+            sprite(Glow, a + c.dir * 16 - 15, b - 21, 30, 30, 0, scarlet, .8f);
+            sprite(frameOf(CrowArt, pose, CrowArt.w), a - CrowArt.w * .5f, b - 23, float(CrowArt.w * c.dir), 0,
+                   c.dir * bound(c.vy * .0016f, -.35f, .35f), 0xffffff, 1, foeSheet);
+        }
     for (auto q : shots)
         if (q.ttl > 0 && q.rocket)
         {
@@ -855,6 +866,18 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    // A flashing sign at the edge of the screen shows where a crow is about to come in.
+    for (auto &c : crows)
+        if (c.live && c.wait > 0)
+        {
+            const float a = c.dir > 0 ? 6 : 612, b = rounded(bound(c.y + viewDrop(), 56, 330)) - 12;
+            const bool lit = int(c.wait * 9) % 2 == 0;
+            box(a, b, 22, 24, lit ? scarlet : amber);
+            box(a + 2, b + 2, 18, 20, navy);
+            label("!", a + 11, b + 5, 2, lit ? amber : ivory);
+            for (int j = 0; j < 5; ++j)
+                box(c.dir > 0 ? a + 24 + j : a - 3 - j, b + 7 + j, 1, 10.f - j * 2, lit ? scarlet : amber);
+        }
     box(12, 11, 128, 38, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
     number(deaths, 3, 54, 18, scarlet);
@@ -931,11 +954,12 @@ inline void Run::overlay()
             label(keys[i], 153, 97 + i * 17, 1.5f, cyan, false);
             label(act[i], 283, 97 + i * 17, 1.5f, ivory, false);
         }
-        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 229, 1, amber);
-        label("CROUCH UNDER STARS AND ROCKETS.", 320, 239, 1, amber);
-        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 249, 1, amber);
-        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 259, 1, amber);
-        label("JUMP OVER HIS WAIST-HIGH CUT OR CROUCH.", 320, 269, 1, amber);
+        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 226, 1, amber);
+        label("CROUCH UNDER STARS AND ROCKETS.", 320, 235, 1, amber);
+        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 244, 1, amber);
+        label("CROWS COME FROM BOTH SIDES. WATCH THE EDGES.", 320, 253, 1, amber);
+        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 262, 1, amber);
+        label("JUMP OVER HIS WAIST-HIGH CUT OR CROUCH.", 320, 271, 1, amber);
         button(230, 278, "BACK");
     }
     else if (mode == Paused)

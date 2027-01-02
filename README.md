@@ -40,15 +40,21 @@ The Oni King repeats four attacks, and fights faster below half health:
 - **Star volley**: two waves of stars, each aimed at where you are when he throws it.
 - **Upward slash**: closes in, drops his blade behind him, then cuts from the ground to above his head. Back away or dash behind him. It reaches the side ledges.
 - **Charge**: jump over it or dash through. He is stunned for 2 seconds afterwards and safe to touch, so this is the time to hit him.
-- **Pillars**: stand between the marked columns.
+- **Arrow storm**: fire arrows fly up past the eclipse and rain down in waves, three at first and four below half health. Each wave marks its lanes on the ground first, and one of them is always where you stand, so keep moving. The ledges give no shelter, and arrows cannot be cut.
 
-After the volley and the pillars he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
+At 30% health he rages. He roars, which pushes you back and lets nothing harm him, and adds a new attack:
+
+- **Cutline**: he sheathes his blade, a thin line shows the height of your waist, and then he cuts across the whole arena in both directions. Jump over it, crouch under it or dash through it. On a ledge, it comes at that height instead.
+
+After the volley and the arrow storm he leaps across the arena. Be in the air when he lands, or the shock stuns you for 2 seconds, on the ledges too. Dashing does not avoid it.
 
 Three enemies join the patrols, throwers and fliers:
 
 - **Fuse Brute** plants its feet and fires a bazooka rocket that explodes on contact, with a wide blast if it hits you. Crouch under it or jump over it. Cutting it sets off a much wider blast that reaches you, unless you are dashing.
 - **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
 - **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
+
+**Dusk Crows** fly in from the left and the right at random times in every stage, so no spot is safe for long. A flashing sign at the edge of the screen shows the side and the height. One slash kills a crow. Crouch under those at head height, and jump over the low ones. Later stages send them more often and more of them in pairs, one from each side. The Oni King's arena gets them one at a time.
 
 ## Edit or build
 
@@ -73,6 +79,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
+| `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |
 | `art/RoofsFar.png`, `RoofsMid.png`, `RoofsNear.png` | The three backdrop layers of Moonlit Roofs |
 | `art/Grass.png`, `Flakes.png`, `Decals.png` | Tufts of grass, particles, and the crests, charms, burns and cracks on walls |
 
