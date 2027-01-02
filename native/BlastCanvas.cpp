@@ -105,7 +105,7 @@ public:
     // Four values for each ledge: x, y, width and type.
     PackedFloat32Array ledges() const
     {
-        float out[32 * 4];
+        float out[blast::maxPlats * 4];
         for (int i = 0; i < game.np; ++i)
         {
             const auto& q = game.plats[i];

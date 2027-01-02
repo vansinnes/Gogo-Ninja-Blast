@@ -8,6 +8,7 @@
 #include "Lightning.h"
 #include "Crumble.h"
 #include "Lanterns.h"
+#include "Climb.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -143,7 +144,7 @@ inline void Run::masonry(float a, float b, float w, float h, float offset)
     const int left = int(a + offset), top = int(b), right = left + int(w), bottom = top + int(h);
     for (int yy = top; yy < bottom;)
     {
-        const int v = yy % 120, dh = int(low(120 - v, bottom - yy));
+        const int v = (yy % 120 + 120) % 120, dh = int(low(120 - v, bottom - yy));
         for (int xx = left; xx < right;)
         {
             const int u = xx % 192, dw = int(low(192 - u, right - xx));
@@ -785,6 +786,7 @@ inline void Run::scene()
         if (q.type == 4 || q.type == 1)
             sprite(Spikes, a + 16, b - 20);
     }
+    towerArt(offset);
     crumbleBack(offset);
     lanternsBack(offset);
     actorQuad = count;

@@ -56,6 +56,11 @@ inline bool Run::aimBolt()
         const bool spiked = q.type == 1 || q.type == 4;
         if (q.type && !spiked)
             continue;
+        bool covered = false;
+        for (int j = np; j < np + nt; ++j)
+            covered = covered || plats[j].base == i;
+        if (covered)
+            continue;
         const float from = q.x + (spiked ? 84 : 0), to = q.x + q.w;
         if (to - from < strikeWidth)
             continue;
