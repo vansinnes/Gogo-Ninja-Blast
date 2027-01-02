@@ -590,7 +590,9 @@ struct Run
     void menu()
     {
         bool click = (pressed & Cut) != 0, ok = (pressed & Confirm) != 0;
-        if ((pressed & Mute) || (click && inside(564, 10, 29, 25)))
+        // The two corner buttons are not on screen during the entrance.
+        const bool corner = click && !(entrance > 0 && mode == Running);
+        if ((pressed & Mute) || (corner && inside(564, 10, 29, 25)))
         {
             muted = !muted;
             sound(Menu);
@@ -601,7 +603,7 @@ struct Run
             }
             return;
         }
-        if ((pressed & Full) || (click && inside(599, 10, 29, 25)))
+        if ((pressed & Full) || (corner && inside(599, 10, 29, 25)))
         {
             fullscreen = true;
             if (click)
@@ -694,6 +696,7 @@ struct Run
             {
                 mode = Title;
                 choice = 0;
+                entrance = 0;
             }
         }
         else if (delay <= 0 && (ok || (pressed & (Jump | Restart)) || (click && inside(230, 213, 180, 32))))

@@ -247,6 +247,8 @@ func _process(delta: float) -> void:
 		for i in ENTRANCE_SOUNDS:
 			effects[i].stop()
 	in_entrance = flags & ENTRANCE_FLAG != 0
+	for i in ENTRANCE_SOUNDS:
+		effects[i].stream_paused = in_entrance and mode != RUNNING
 	for i in range(effects.size()):
 		effects[i].volume_db = 0.0 if audible else -80.0
 		if audible and (flags & (1 << i)) != 0:
