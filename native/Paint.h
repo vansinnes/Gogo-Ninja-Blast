@@ -675,6 +675,8 @@ inline void Run::scene()
             sprite(Leaf, float(a), float(b), 8, 7, time + i, stage == EclipseShrine ? 0xea80ff : 0xffffff);
     }
     worldQuad = count;
+    if (entrance > 0)
+        eclipseFlare();
     if (stage == EclipseShrine)
         army();
     if (stage == MoonGate)
@@ -780,11 +782,17 @@ inline void Run::scene()
     {
         auto &v = enemies[i];
         float a = rounded(v.x - offset), b = rounded(v.y);
-        if (!v.hp || a < -80 || a > 720)
+        // The Oni King's blade comes in long before he does.
+        if (!v.hp || a < -80 || a > (v.kind == Demon ? 800 : 720))
             continue;
         int k = v.kind;
         bool warn = v.clock <= .4f && v.attack <= 0 && (k != Patrol || mag(x - v.x) < 85);
-        if (k == Demon)
+        if (entrance > 0)
+        {
+            kingWalks(v, a, b);
+            warn = false;
+        }
+        else if (k == Demon)
         {
             warn = v.clock <= .6f && v.attack <= 0 && v.vault <= 0 && v.stun <= 0 && roar <= 0;
             oniKing(v, a, b, warn);
@@ -921,7 +929,8 @@ inline void Run::scene()
     if (quake > 0)
     {
         const float t = 1 - quake / quakeTime, ground = plats[0].y;
-        for (int j = 0; j < 20; ++j)
+        // His footsteps in the entrance raise less of it than his landings.
+        for (int j = 0; j < (entrance > 0 ? 8 : 20); ++j)
         {
             const int side = j % 2 ? 1 : -1, k = j / 2;
             const float size = (15 + j * 7 % 11) * (.7f + t), rise = (10 + j * 13 % 34) * sine(low(1, t * 1.3f) * pi * .6f);
@@ -950,6 +959,11 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    if (entrance > 0)
+    {
+        title();
+        return;
+    }
     // A flashing sign at the edge of the screen shows where a crow is about to come in.
     for (auto &c : crows)
         if (c.live && c.wait > 0)
@@ -1143,7 +1157,7 @@ inline void Run::render()
     else
         scene();
     overlay();
-    for (int i = 0; i < 2; ++i)
+    for (int i = entrance > 0 && mode == Running ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);

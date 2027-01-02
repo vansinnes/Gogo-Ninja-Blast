@@ -7,9 +7,12 @@ const CONFIRM := 32
 const PAUSE := 64
 const RUNNING := 2
 const PAUSED := 3
-const MUTE_FLAG := 65536
+const MUTE_FLAG := 1 << 30
 const DEV_MENU := 8192
-const QUIET_FLAG := 131072
+const QUIET_FLAG := 1 << 29
+const ENTRANCE_FLAG := 1 << 28
+# The long sounds of the boss's entrance, which stop when it is skipped.
+const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19]
 const COMMAND_SIZE := 12
 const ART: Array[Texture2D] = [
 	preload("res://art/Sprites.png"),
@@ -20,6 +23,7 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Boss.png"),
 	preload("res://art/Ninja.png"),
 	preload("res://art/Storm.png"),
+	preload("res://art/Entrance.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -60,6 +64,7 @@ var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
 var mode := 0
+var in_entrance := false
 var focused := true
 var music: AudioStreamPlayer
 var effects: Array[AudioStreamPlayer] = []
@@ -86,7 +91,7 @@ func _ready() -> void:
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
 	music = make_player(track, linear_to_db(0.38))
-	for i in range(16):
+	for i in range(20):
 		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
 	Input.joy_connection_changed.connect(on_pad_connection)
 
@@ -235,7 +240,13 @@ func _process(delta: float) -> void:
 	if not music.playing and mode == RUNNING:
 		music.play()
 	music.stream_paused = not focused
-	music.volume_db = linear_to_db(0.38) if audible and (flags & QUIET_FLAG) == 0 else -80.0
+	# The music steps back while the boss makes his entrance.
+	var loud := 0.14 if flags & ENTRANCE_FLAG else 0.38
+	music.volume_db = linear_to_db(loud) if audible and (flags & QUIET_FLAG) == 0 else -80.0
+	if in_entrance and not flags & ENTRANCE_FLAG:
+		for i in ENTRANCE_SOUNDS:
+			effects[i].stop()
+	in_entrance = flags & ENTRANCE_FLAG != 0
 	for i in range(effects.size()):
 		effects[i].volume_db = 0.0 if audible else -80.0
 		if audible and (flags & (1 << i)) != 0:

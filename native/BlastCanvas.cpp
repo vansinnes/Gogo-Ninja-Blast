@@ -1,6 +1,6 @@
 #include <algorithm>
 #include <cmath>
-#include "Paint.h"
+#include "Opening.h"
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -47,7 +47,7 @@ public:
 
     int sound_flags()
     {
-        int flags = game.sounds | (game.muted ? 65536 : 0) | (game.quiet ? 131072 : 0);
+        int flags = game.sounds | (game.entrance > 0 ? 1 << 28 : 0) | (game.quiet ? 1 << 29 : 0) | (game.muted ? 1 << 30 : 0);
         game.sounds = 0;
         return flags;
     }

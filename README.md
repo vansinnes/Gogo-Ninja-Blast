@@ -37,6 +37,8 @@ One hit is fatal, and you return to the last checkpoint. Crouching ducks the sta
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
+The Oni King makes an entrance: he walks in under the eclipse, his eyes light up, and his name fills the screen. Press Space, or the jump button on a controller, to skip it. It plays when you reach the shrine, but not when you retry after a fall.
+
 The Oni King repeats four attacks, and fights faster below half health:
 
 - **Star volley**: two waves of stars, each aimed at where you are when he throws it.
@@ -65,6 +67,8 @@ Three enemies join the patrols, throwers and fliers:
 `tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::pose` in `native/Paint.h` picks the frames and `Run::ninja` moves his sword arm. His scarf is not in the frames: `native/Scarf.h` moves it like cloth, with weight, momentum and air drag.
 
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
+
+`native/Opening.h` directs the Oni King's entrance, with all its times at the top. `tools/draw_entrance.py` paints his title card, `art/Entrance.png`, and writes `native/Entrance.h`. `tools/make_entrance_sounds.py` makes `audio/Cue16.wav` to `Cue19.wav`.
 
 `main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 

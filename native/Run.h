@@ -113,6 +113,10 @@ enum Cue
     Loose,
     Rainfall,
     Moonsplit,
+    Stomp,
+    Omen,
+    Eyes,
+    NameSlam,
     Count
 };
 enum Kind
@@ -178,6 +182,8 @@ inline float stormTime(bool fast)
 }
 // Seconds the Oni King is helpless after a charge, and the ninja after being caught by his landing.
 constexpr float stunTime = 2;
+// Where he stands when the fight starts, as a part of the arena's width.
+constexpr float kingPlace = .78f;
 // After landing the ground shakes for quakeTime, and only the first quakeHit of it can stun.
 constexpr float quakeTime = .6f, quakeHit = .12f, leapTime = .78f, volleyGap = .45f, upslashTime = .34f;
 constexpr float glide = 1.05f, charge = .85f;
@@ -348,6 +354,8 @@ struct Run
     // roar is the time left of the Oni King's roar. level is the ledge that the ninja last stood on, which
     // sets cutY, the height of the cutline. cutR is how far its front is from cutX. gloom darkens the sky.
     bool enraged = false;
+    // entrance is how long the Oni King's entrance has played, or 0 when it does not.
+    float entrance = 0;
     float roar = 0, level = 0, cutX = 0, cutY = 0, cutR = 0, cutAge = 9, gloom = 0;
     // sheathed goes from 0 when a slash ends to 1 when the sword is back in its scabbard.
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
@@ -452,6 +460,7 @@ struct Run
         for (auto &q : lanes)
             q.ttl = 0;
         enraged = false;
+        entrance = 0;
         roar = cutR = gloom = 0;
         cutAge = 9;
         for (auto &q : crows)
@@ -462,7 +471,7 @@ struct Run
             plats[np++] = {0, 289, 640, 0};
             plats[np++] = {60, 195, 108, 3};
             plats[np++] = {472, 195, 108, 3};
-            enemy(Demon, 0, .78f);
+            enemy(Demon, 0, kingPlace);
             end = 640;
         }
         else
@@ -522,6 +531,8 @@ struct Run
         banner = 1.65f;
         aim = swingAim = 0;
         clickBlocked = (held & Cut) != 0;
+        if (stage == EclipseShrine && !retry)
+            beginEntrance();
     }
     void start(int first = 0)
     {
@@ -1671,7 +1682,7 @@ struct Run
         cutAge += step;
         const Enemy &b = enemies[0];
         const bool dark = stage == EclipseShrine && b.hp > 0 && b.vault <= 0 && b.stun <= 0 &&
-                          (roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
+                          (entrance > 0 || roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
                            (assault(b) == Storm && (b.attack > 0 || b.clock < .6f)));
         gloom = bound(gloom + (dark ? 3.2f : -1.6f) * step, 0, 1);
     }
@@ -1744,6 +1755,13 @@ struct Run
             cool -= dt;
             iframe -= dt;
             effects(dt);
+            if (entrance > 0)
+            {
+                playEntrance(queued);
+                queued = 0;
+                moveScarf();
+                continue;
+            }
             float dx = mx + cam - x, dy = my - chest() - viewDrop();
             if (pad)
                 padAim(dx, dy);
@@ -1773,6 +1791,12 @@ struct Run
     void oniKing(const Enemy &v, float a, float b, bool warn);
     void dizzy(float a, float b);
     void army();
+    void beginEntrance();
+    void endEntrance(bool skipped);
+    void playEntrance(int taps);
+    void eclipseFlare();
+    void kingWalks(const Enemy &v, float a, float b);
+    void title();
     void arrowRain();
     void cutlineArt(const Enemy &v, float a, float b);
     void overlay();
