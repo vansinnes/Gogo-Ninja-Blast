@@ -43,6 +43,8 @@ One hit is fatal, and you return to the last checkpoint. Crouching ducks the sta
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
 
+Once he falls, a run that makes the ten best goes on the **high scores**, and you enter a name of up to ten letters. Type it and press Enter, click the letters on screen, or pick them with the left stick or D-pad: A picks, B deletes and Start finishes. The game offers the last name again. **High scores** in the title menu shows the list, which is kept on your computer only.
+
 The Oni King makes an entrance: he walks in under the eclipse, his eyes light up, and his name fills the screen. Press Space, or the jump button on a controller, to skip it. It plays when you reach the shrine, but not when you retry after a fall.
 
 The Oni King repeats four attacks, and fights faster below half health:
@@ -93,6 +95,8 @@ The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumbl
 `tools/draw_climb.py` paints the climbing towers, their edges and thorns into `art/Climb.png`, and writes `native/ClimbArt.h`. `Run::towerArt` in `native/Climb.h` puts the pieces together.
 
 `title_view.gd` draws the title screen, its menu, the controls screen and the cut that opens the first stage, all at the window's resolution. The title picture is four layers with their own shaders, and the scarf, mist, moonlight and sword move in those. `Run::menu` in `native/Run.h` holds the rules of the menu. `tools/draw_title.py` makes the layers and the logo from `tools/title/Title.png`. The typeface is Chakra Petch, under the licence in `fonts`.
+
+`score_view.gd` keeps and draws the high scores and takes the names. It saves them in `user://scores.cfg`. `Run` only knows that the screen is open, and opens it after the victory screen or from the title menu.
 
 `main.gd` draws the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
