@@ -36,9 +36,22 @@ struct Weak
     float age = 0; // since the ninja set it off, or 0 while it holds
 };
 constexpr int maxWeak = 16;
+enum LanternState
+{
+    Hung,
+    Falling,
+    Burning, // and then the wreck it leaves
+    Lost
+};
 struct Lantern
 {
-    float x, y;
+    // The hook, the length of rope below it, and how that swings. turn is 0 when it hangs straight down.
+    float x, y, rope, turn, spin;
+    int facing, state;
+    // Whether cutting it pays. After a retry those behind the checkpoint do not, like the gems there.
+    bool pays, gem;
+    // Once it is cut: the middle of the lantern, then of the fire on the roof. age counts from the cut, then from the burst.
+    float px, py, vx, vy, roll, whirl, age;
 };
 constexpr int maxLanterns = 32;
 } // namespace blast

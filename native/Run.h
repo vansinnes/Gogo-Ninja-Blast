@@ -279,6 +279,7 @@ struct Enemy
     int pattern = 0;
     float stun = 0, wait = 0;
     float drop = 0; // seconds since the roof went from under him
+    float scorch = 0; // until fire can hurt it again
 };
 struct Shot
 {
@@ -1206,6 +1207,22 @@ struct Run
             vy = -290;
             air = 1;
         }
+    }
+    // Harm done to an enemy by something other than the sword, such as a falling lantern.
+    void fell(Enemy &b, int harm)
+    {
+        if (!b.hp || b.kind == Demon)
+            return;
+        const float cy = b.y - (b.kind == Flyer ? 15 : b.kind == Drone ? 22 : b.kind == Brute ? 32 : 21);
+        b.hp = b.hp > harm ? b.hp - harm : 0;
+        b.flash = .115f;
+        sound(Clash);
+        burst(b.x, cy, 10, 0xffec94, 156);
+        if (b.hp)
+            return;
+        burst(b.x, cy, 28, 0xff4162, 211);
+        kills++;
+        score += 150;
     }
     float crowEdge(int dir) const
     {
