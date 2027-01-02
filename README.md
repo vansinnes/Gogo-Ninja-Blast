@@ -60,7 +60,7 @@ Three enemies join the patrols, throwers and fliers:
 
 `Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
 
-`tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::ninja` in `native/Paint.h` picks the frames and moves his sword arm.
+`tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::pose` in `native/Paint.h` picks the frames and `Run::ninja` moves his sword arm. His scarf is not in the frames: `native/Scarf.h` moves it like cloth, with weight, momentum and air drag.
 
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 

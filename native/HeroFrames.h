@@ -7,7 +7,7 @@ namespace blast::hero
 // The texture's index in the ART list in main.gd.
 inline constexpr int sheet = 6;
 inline constexpr int cellW = 128, cellH = 116, originX = 62, originY = 106, columns = 12;
-inline constexpr int upperArm = 14, foreArm = 14, grip = 22, bladeLong = 66, spins = 16;
+inline constexpr int upperArm = 14, foreArm = 14, grip = 22, bladeLong = 66, spins = 16, dotSizes = 8;
 // First frame of each move. Those that end in Cut leave out the sword arm.
 enum Move
 {
@@ -31,13 +31,13 @@ enum Move
 };
 // Degrees from the aim to the blade in each frame of Trail.
 inline constexpr float heads[] = {-28, 20, 46, 55, 58, 60};
-inline constexpr Tile Scarf = {0, 1044, 104, 60};
-inline constexpr Tile Katana = {0, 1104, 112, 24};
-inline constexpr Tile Hilt = {112, 1104, 28, 24};
-inline constexpr Tile Scabbard = {140, 1104, 100, 24};
-inline constexpr Tile UpperArm = {240, 1104, 40, 24};
-inline constexpr Tile Forearm = {280, 1104, 40, 24};
-inline constexpr Tile Trail = {0, 1128, 300, 300};
+inline constexpr Tile Dot = {0, 1044, 18, 18};
+inline constexpr Tile Katana = {0, 1062, 112, 24};
+inline constexpr Tile Hilt = {112, 1062, 28, 24};
+inline constexpr Tile Scabbard = {140, 1062, 100, 24};
+inline constexpr Tile UpperArm = {240, 1062, 40, 24};
+inline constexpr Tile Forearm = {280, 1062, 40, 24};
+inline constexpr Tile Trail = {0, 1086, 300, 300};
 // Where each frame has the sword shoulder, the top of the back and the scarf's knot, from between his feet, and
 // the angle that his scabbard hangs at.
 struct Joints

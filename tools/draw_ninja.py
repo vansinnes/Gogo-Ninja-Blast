@@ -351,19 +351,13 @@ POSES = {
 SLASHING = ["Idle", "Run", "Air", "Crouch", "Sneak", "Strike", "Land"]
 
 
-def scarf(i, n=8):
-    c = Canvas(104, 60, 100, 28)
-    for k, (long, wide, phase) in enumerate(((78, 4.6, 1.9), (92, 5.6, 0))):
-        t = np.clip(-c.x / long, 0, 1)
-        wave = np.sin(t * 6.4 - 2 * pi * i / n + phase) * (1.5 + 8.5 * t) * np.minimum(t * 3, 1) + t * (9 if k == 0 else -3)
-        half = wide * (.62 + .5 * np.sin(np.minimum(t * 1.5, 1) * pi * .8)) * np.where(t > .72, 1 - (t - .72) / .28 * .92, 1)
-        u = (c.y - wave) / half
-        slope = np.cos(t * 6.4 - 2 * pi * i / n + phase)
-        s = .56 - .3 * u + .24 * slope
-        # A torn end.
-        ragged = (t > .8) & (np.sin(c.y * 1.9 + k) > .55) & (t > .88)
-        c.fill((np.abs(u) <= 1) & (c.x <= 0) & (t < 1) & ~ragged, s, FARRED if k == 0 else RED, rim=False)
-    return c.finish(rim=False)
+DOTS = 8
+
+
+def dot(r):
+    """A white round brush. The engine tints it and paints the scarf's tails with it."""
+    c = Canvas(18, 18, 9, 9)
+    return np.dstack([np.full((18, 18, 3), 255), (np.hypot(c.x, c.y) <= r + .2) * 255]).astype(np.uint8)
 
 
 def blank(w, h, ox, oy):
@@ -461,16 +455,16 @@ def main():
             cells.append(image)
             points.append(at)
     rows = -(-len(cells) // COLUMNS)
-    parts = {"Scarf": [scarf(i) for i in range(8)], "Trail": [trail(i) for i in range(6)], "Katana": [katana(True)],
+    parts = {"Dot": [dot(r + 1) for r in range(DOTS)], "Trail": [trail(i) for i in range(6)], "Katana": [katana(True)],
              "Hilt": [katana(False)[:, :GRIP + 6]], "Scabbard": [scabbard()]}
     parts["UpperArm"], parts["Forearm"] = [[q] for q in arm_parts()]
     width = max(COLUMNS * CW, TRAIL * 6)
-    sheet = np.zeros((rows * CH + 60 + 24 + TRAIL, width, 4), np.uint8)
+    sheet = np.zeros((rows * CH + 18 + 24 + TRAIL, width, 4), np.uint8)
     for i, image in enumerate(cells):
         y, x = i // COLUMNS * CH, i % COLUMNS * CW
         sheet[y:y + CH, x:x + CW] = image
     tiles, y = {}, rows * CH
-    for line in (["Scarf"], ["Katana", "Hilt", "Scabbard", "UpperArm", "Forearm"], ["Trail"]):
+    for line in (["Dot"], ["Katana", "Hilt", "Scabbard", "UpperArm", "Forearm"], ["Trail"]):
         x = 0
         for name in line:
             h, w = parts[name][0].shape[:2]
@@ -485,7 +479,7 @@ def main():
            "// Sizes here are in art pixels, which are half a game unit.", "namespace blast::hero", "{",
            "// The texture's index in the ART list in main.gd.", "inline constexpr int sheet = 6;",
            f"inline constexpr int cellW = {CW}, cellH = {CH}, originX = {OX}, originY = {OY}, columns = {COLUMNS};",
-           f"inline constexpr int upperArm = {UPPER}, foreArm = {FORE}, grip = {GRIP}, bladeLong = {BLADE_LONG}, spins = {SPINS};",
+           f"inline constexpr int upperArm = {UPPER}, foreArm = {FORE}, grip = {GRIP}, bladeLong = {BLADE_LONG}, spins = {SPINS}, dotSizes = {DOTS};",
            "// First frame of each move. Those that end in Cut leave out the sword arm.", "enum Move", "{"]
     out += [f"    {k} = {v}," for k, v in first.items()] + ["};"]
     out.append("// Degrees from the aim to the blade in each frame of Trail.")
