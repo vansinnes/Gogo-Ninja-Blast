@@ -187,6 +187,8 @@ constexpr float kingPlace = .78f;
 // After landing the ground shakes for quakeTime, and only the first quakeHit of it can stun.
 constexpr float quakeTime = .6f, quakeHit = .12f, leapTime = .78f, volleyGap = .45f, upslashTime = .34f;
 constexpr float glide = 1.05f, charge = .85f;
+// How long a fox thrower follows through, and a kite runner recovers from landing. Both only change the picture.
+constexpr float throwTime = .3f, touchdown = .15f;
 // A rocket that is cut or hits the ninja blows up wider than the sword reaches, so cutting one is never safe.
 // One that hits a wall or the ground makes the smaller blast, so ducking under it stays safe.
 constexpr float impactBlast = 40, wideBlast = 100;
@@ -323,6 +325,7 @@ struct Quad
     float x, y, w, h, rotation, alpha;
     int tx, ty, tw, th, color, sheet;
 };
+struct Reel;
 struct Run
 {
     Mode mode = Title, prev = Title;
@@ -853,6 +856,7 @@ struct Run
                 b.platform = b.pattern;
                 b.y = land;
                 b.clock = 1.05f - tier() * .1f;
+                b.wait = touchdown;
                 burst(b.x, b.y, 6, 0xd1e4fe, 62);
             }
             return;
@@ -1346,6 +1350,7 @@ struct Run
             }
             auto q = plats[b.platform];
             b.clock -= dt;
+            b.wait = high(0, b.wait - dt);
             if (q.timer > .68f && !hovers(b.kind) && b.vault <= 0)
                 continue;
             if (b.kind == Brute)
@@ -1398,6 +1403,7 @@ struct Run
                     if (stage == EmberKeep)
                         fire(b.x, b.y - headHeight, t + b.dir * .24f, 173);
                     b.clock = 2.1f - tier() * .22f;
+                    b.wait = throwTime;
                 }
             }
             else
@@ -1806,6 +1812,8 @@ struct Run
     void devPanel();
     void sprite(Tile q, float a, float b, float w = 0, float h = 0, float rot = 0, int tint = 0xffffff,
                 float alpha = 1, int sheet = 0);
+    void show(const Reel &q, int i, float a, float b, int dir = 1, float rot = 0, float size = 1, int tint = 0xffffff,
+              float alpha = 1);
     void box(float a, float b, float w, float h, int color, float alpha = 1);
     void label(const char *str, float a, float b, float size = 1, int tint = 0xffffff, bool center = true);
     void number(int n, int digits, float a, float b, int tint = 0xffffff);
