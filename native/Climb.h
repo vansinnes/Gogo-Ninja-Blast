@@ -15,9 +15,9 @@ inline constexpr Tower towers[] = {
     // Moon Gate Temple
 
     // Jade Falls
-
+    {JadeFalls, 10, 140, 46, -70, 64}, {JadeFalls, 19, 142, 46, -25, 64}, {JadeFalls, 20, 138, 46, -264, 64},
     // Ember Keep
-
+    {EmberKeep, 10, 150, 46, -104, 64}, {EmberKeep, 23, 158, 46, -220, 64},
     {-1}};
 // Thorns on a wall of the shaft on that strip: -1 is its left wall, 1 its right. From and to are heights in the world.
 struct Thorn
@@ -31,9 +31,10 @@ inline constexpr Thorn thorns[] = {
     // Moon Gate Temple
 
     // Jade Falls
-
+    {JadeFalls, 19, 1, 76, 104}, {JadeFalls, 20, 1, -180, -152},
     // Ember Keep
-
+    {EmberKeep, 10, 1, 62, 100}, {EmberKeep, 10, -1, -30, -2}, {EmberKeep, 23, 1, 84, 118},
+    {EmberKeep, 23, -1, -24, 10}, {EmberKeep, 23, 1, -128, -96},
     {-1}};
 constexpr float thornDepth = 9;
 // Gems and enemies on the way up: distance from the left edge of the strip, and height in the world.
@@ -48,9 +49,17 @@ inline constexpr Treasure treasures[] = {
     // Moon Gate Temple
 
     // Jade Falls
-
+    {JadeFalls, 10, 264, 188}, {JadeFalls, 10, 272, 138}, {JadeFalls, 10, 238, 70}, {JadeFalls, 10, 206, 14},
+    {JadeFalls, 10, 232, -42},
+    {JadeFalls, 19, 262, 194}, {JadeFalls, 19, 276, 126}, {JadeFalls, 19, 240, 62}, {JadeFalls, 19, 212, 22},
+    {JadeFalls, 20, 262, -34}, {JadeFalls, 20, 270, -72}, {JadeFalls, 20, 232, -118}, {JadeFalls, 20, 204, -152},
+    {JadeFalls, 20, 228, -204},
     // Ember Keep
-
+    {EmberKeep, 10, 276, 190}, {EmberKeep, 10, 278, 140}, {EmberKeep, 10, 242, 76}, {EmberKeep, 10, 212, 46},
+    {EmberKeep, 10, 246, 2}, {EmberKeep, 10, 276, -50},
+    {EmberKeep, 23, 286, 204}, {EmberKeep, 23, 290, 154}, {EmberKeep, 23, 252, 88}, {EmberKeep, 23, 222, 60},
+    {EmberKeep, 23, 250, 0}, {EmberKeep, 23, 290, -50}, {EmberKeep, 23, 248, -116}, {EmberKeep, 23, 220, -154},
+    {EmberKeep, 23, 258, -200},
     {-1}};
 struct Guest
 {
@@ -63,9 +72,9 @@ inline constexpr Guest guests[] = {
     // Moon Gate Temple
 
     // Jade Falls
-
+    {JadeFalls, 10, Flyer, 240, -30}, {JadeFalls, 20, Flyer, 236, -190},
     // Ember Keep
-
+    {EmberKeep, 10, Flyer, 250, -20}, {EmberKeep, 23, Flyer, 262, 20}, {EmberKeep, 23, Flyer, 262, -170},
     {-1}};
 inline void Run::setTowers()
 {

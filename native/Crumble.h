@@ -18,8 +18,8 @@ inline constexpr Flaw flaws[] = {
     {Roofs, 12, 74, 84},     {Roofs, 14, 66, 84},     {Roofs, 19, 62, 80},      {Roofs, 23, 64, 92},
     // The roots of the old maples have split the stone.
     {MoonGate, 2, 110, 96},  {MoonGate, 10, 70, 90},  {MoonGate, 15, 150, 92},
-    {JadeFalls, 5, 34, 64},  {JadeFalls, 13, 28, 60},
-    {EmberKeep, 4, 110, 54}, {EmberKeep, 14, 110, 54}, {EmberKeep, 19, 108, 54}};
+    {JadeFalls, 5, 34, 64},  {JadeFalls, 17, 28, 60},
+    {EmberKeep, 4, 110, 54}, {EmberKeep, 18, 110, 54}, {EmberKeep, 28, 108, 54}};
 // How far past the edge of a hole a foot still finds hold, the same as at the end of a ledge.
 constexpr float holeGrip = 6;
 // The same number between 0 and 1 for the same i, so that pieces keep their shape from frame to frame.

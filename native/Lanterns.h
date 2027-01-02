@@ -23,11 +23,11 @@ inline constexpr LanternPost lanternPosts[] = {
     {MoonGate, 14, 36, -1, 8},   {MoonGate, 14, 36, 1, 8},   {MoonGate, 19, 18, 1, 10},
     {MoonGate, 22, 14, -1, 16},
     {JadeFalls, 0, 115, 1, 10},  {JadeFalls, 2, 167, -1, 10}, {JadeFalls, 5, 14, 1, 6},
-    {JadeFalls, 10, 38, 1, 10},  {JadeFalls, 12, 143, -1, 10}, {JadeFalls, 15, 35, 1, 10},
-    {JadeFalls, 16, 171, -1, 6}, {JadeFalls, 17, 59, 1, 10},
+    {JadeFalls, 14, 38, 1, 10},  {JadeFalls, 16, 143, -1, 10}, {JadeFalls, 24, 35, 1, 10},
+    {JadeFalls, 25, 171, -1, 6}, {JadeFalls, 26, 59, 1, 10},
     {EmberKeep, 0, 97, 1, 10},   {EmberKeep, 1, 26, 1, 10},  {EmberKeep, 4, 174, -1, 6},
-    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 14, 174, -1, 10}, {EmberKeep, 18, 29, 1, 10},
-    {EmberKeep, 19, 171, -1, 10}, {EmberKeep, 21, 59, 1, 6}};
+    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 18, 174, -1, 10}, {EmberKeep, 22, 29, 1, 10},
+    {EmberKeep, 28, 171, -1, 10}, {EmberKeep, 30, 59, 1, 6}};
 // Where the foot and the hook are in the post's art, at the game's size, and the lantern's middle below the rope's end.
 constexpr float postW = PostArt.w * .5f, postH = PostArt.h * .5f, postFoot = 13, hookX = 50, hookY = 9;
 constexpr float lanternArm = hookX - postFoot, lanternDrop = 18;
