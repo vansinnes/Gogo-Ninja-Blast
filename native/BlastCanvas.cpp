@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include "Opening.h"
+#include "Undead.h"
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -53,7 +54,7 @@ public:
     // A bit for each Cue that starts, and from bit 40 on what the sound should do.
     int64_t sound_flags()
     {
-        const int64_t flags = game.sounds | int64_t(game.entrance > 0) << 40 | int64_t(game.quiet) << 41 | int64_t(game.muted) << 42;
+        const int64_t flags = game.sounds | int64_t(game.entrance > 0 || game.rebirth > 0) << 40 | int64_t(game.quiet) << 41 | int64_t(game.muted) << 42 | int64_t(game.undead) << 43;
         game.sounds = 0;
         return flags;
     }
@@ -106,15 +107,17 @@ public:
 
     // Stage (-1 while no stage is on screen), camera, stage clock, the first scenery, actor and HUD
     // commands, how far the scene is moved down, whether the game is running, how dark the sky is, the
-    // height and age of the Oni King's cut, and how bright lightning makes the sky and where.
+    // height and age of the Oni King's cut, how bright lightning makes the sky and where, and how green his
+    // second life has turned the night.
     PackedFloat32Array scene_info() const
     {
         const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
                               float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
                               float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge,
                               game.skyLight(),
-                              game.whirlLight() > 0 ? game.x - game.cam : game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX};
-        return pack(info, 13);
+                              game.whirlLight() > 0 ? game.x - game.cam : game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX,
+                              game.haunt};
+        return pack(info, 14);
     }
 
     // Four values for each ledge: x, y, width and type.

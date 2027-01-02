@@ -129,6 +129,17 @@ enum Cue
     Kick,
     Tornado,
     Ready,
+    KingFalls,
+    KingRises,
+    DeadRoar,
+    Claws,
+    SoulCry,
+    Vanish,
+    Reap,
+    GiantWakes,
+    GiantSlams,
+    GhostFlood,
+    KingPasses,
     Count
 };
 enum Kind
@@ -238,6 +249,19 @@ constexpr float bladeHeight = 44;
 constexpr int furyFull = 8;
 constexpr float whirlTime = 2, whirlGap = .2f, whirlHarm = 1.5f, whirlGrace = .4f;
 constexpr float whirlReach = 120, whirlTall = 150, whirlDeep = 22, whirlFall = 260;
+// The Oni King's second life, in Undead.h. He has undeadLife then, and from direLife down he also calls the giant.
+constexpr int undeadLife = 50, direLife = undeadLife * 2 / 5;
+// His spells, which he repeats in the order of hauntOrder, and later of direOrder.
+enum Spell
+{
+    GraveHands,
+    GhostStep,
+    Reaping,
+    SoulFlock,
+    GiantDead
+};
+inline constexpr Spell hauntOrder[] = {GraveHands, GhostStep, Reaping, SoulFlock};
+inline constexpr Spell direOrder[] = {GiantDead, GhostStep, SoulFlock, Reaping, GraveHands};
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -299,8 +323,12 @@ enum DevRow
     MusicRow,
     LevelRow
 };
-constexpr int devRows = LevelRow + int(sizeof names / sizeof *names);
+constexpr int levels = int(sizeof names / sizeof *names);
+// The row after the levels goes straight to the undead king.
+constexpr int devRows = LevelRow + levels + 1;
 constexpr float devX = 222, devW = 196, devH = 20;
+// When ghosts start to rise in the scene between his two lives.
+constexpr float wispsAt = 1.25f;
 // The title menu. title_view.gd draws it, and has the same numbers.
 enum TitleRow
 {
@@ -393,6 +421,23 @@ struct Lane
 {
     float x, tilt, ttl;
 };
+// A hand that bursts out of a grave at x. ttl runs down to 0 when it does, and on while it is there.
+struct Grave
+{
+    float x, y, ttl;
+};
+// A ghost that hunts the ninja. It circles the king until wait runs out.
+struct Soul
+{
+    float x, y, vx, vy, ttl, wait;
+};
+// A wave that his blade sends out, over the ground or above the head of a crouching ninja.
+struct Scythe
+{
+    float x;
+    int dir;
+    bool tall, live;
+};
 struct Jewel
 {
     float x, y;
@@ -439,6 +484,19 @@ struct Run
     bool enraged = false;
     // entrance is how long the Oni King's entrance has played, or 0 when it does not.
     float entrance = 0;
+    // undead is whether he has risen from the dead, and risen whether a retry starts there. rebirth and passing are how long
+    // those scenes have played. haunt is how green the night has turned, and dire whether he calls the giant.
+    bool undead = false, risen = false, dire = false;
+    float rebirth = 0, passing = 0, haunt = 0;
+    // His spell, its age, how many parts of it are done, and where the giant's hand comes down.
+    Spell spell = GraveHands;
+    float spellAge = 0, slamX = 0, kingGlide = 0;
+    int parts = 0;
+    bool tall = false;
+    Grave graves[24]{};
+    Soul souls[10]{};
+    Scythe scythes[12]{};
+    int graveId = 0, scytheId = 0;
     float roar = 0, level = 0, cutX = 0, cutY = 0, cutR = 0, cutAge = 9, gloom = 0;
     // sheathed goes from 0 when a slash ends to 1 when the sword is back in its scabbard.
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
@@ -545,6 +603,7 @@ struct Run
             saveStash = stash;
             saveScore = score;
             saveFury = fury;
+            risen = false;
         }
         stage = num;
         mode = Running;
@@ -584,6 +643,7 @@ struct Run
             plats[np++] = {472, 195, 108, 3};
             enemy(Demon, 0, kingPlace);
             end = 640;
+            raiseDead();
         }
         else
         {
@@ -706,7 +766,12 @@ struct Run
             else
             {
                 devOpen = false;
-                start(devRow - LevelRow);
+                start(low(devRow - LevelRow, EclipseShrine));
+                if (devRow == LevelRow + levels)
+                {
+                    risen = true;
+                    load(EclipseShrine, true);
+                }
                 return;
             }
             sound(Menu);
@@ -716,7 +781,7 @@ struct Run
     {
         bool click = (pressed & Cut) != 0, ok = (pressed & Confirm) != 0;
         // The two corner buttons are not on screen during the entrance.
-        const bool corner = click && !(entrance > 0 && mode == Running);
+        const bool corner = click && !((entrance > 0 || rebirth > 0) && mode == Running);
         if ((pressed & Mute) || (corner && inside(564, 10, 29, 25)))
         {
             muted = !muted;
@@ -1218,6 +1283,11 @@ struct Run
     }
     void boss(Enemy &b)
     {
+        if (undead)
+        {
+            deadKing(b);
+            return;
+        }
         // He fights faster from half health, and rages from 30%.
         const bool rage = b.hp <= bossLife / 2;
         if (quake > 0)
@@ -1484,6 +1554,7 @@ struct Run
     {
         rain();
         flyCrows();
+        ghosts();
         if (mode != Running)
             return;
         for (int i = 0; i < ne; ++i)
@@ -1496,7 +1567,7 @@ struct Run
                                                              : b.kind == Brute ? 32
                                                                                : 21);
             b.flash -= dt;
-            if (b.lastHit != swings && cone(dx, cy - chest(), b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
+            if (b.lastHit != swings && !(b.kind == Demon && phased()) && cone(dx, cy - chest(), b.kind == Demon ? 100 : b.kind == Brute ? 92 : 83))
             {
                 b.lastHit = swings;
                 if (b.kind == Demon && roar > 0)
@@ -1509,19 +1580,20 @@ struct Run
                 b.hp = high(0, b.hp - (whirl > 0 ? whirlHarm : 1));
                 b.flash = .115f;
                 clash(b.x, cy);
+                if (!b.hp && b.kind == Demon)
+                {
+                    // The first time he falls, he rises again.
+                    if (undead)
+                        beginPassing(b);
+                    else
+                        beginRebirth(b);
+                    return;
+                }
                 if (!b.hp)
                 {
                     burst(b.x, cy, 28, 0xff4162, 211);
                     slain();
                     score += 150;
-                    if (b.kind == Demon)
-                    {
-                        mode = Won;
-                        delay = .6f;
-                        sound(Clear);
-                        score += 2500;
-                        return;
-                    }
                     continue;
                 }
             }
@@ -1529,7 +1601,8 @@ struct Run
             {
                 boss(b);
                 // He is safe to touch while stunned, so the ninja can get close.
-                if (b.vault <= 0 && b.stun <= 0 && roar <= 0 && mag(x - b.x) < 34 && y > 216)
+                if (b.vault <= 0 && b.stun <= 0 && roar <= 0 && !phased() && !(undead && b.attack > 0 && spell == GhostStep) &&
+                    mag(x - b.x) < 34 && y > 216)
                     hurt();
                 continue;
             }
@@ -1917,9 +1990,11 @@ struct Run
         sky.farAge += step;
         const Enemy &b = enemies[0];
         const bool dark = stage == EclipseShrine && b.hp > 0 && b.vault <= 0 && b.stun <= 0 &&
-                          (entrance > 0 || roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
+                          (entrance > 0 || roar > 0 || undead || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
                            (assault(b) == Storm && (b.attack > 0 || b.clock < .6f)));
-        gloom = bound(gloom + (dark ? 3.2f : -1.6f) * step, 0, 1);
+        gloom = bound(gloom + (dark && !undead ? 3.2f : -1.6f) * step, 0, 1);
+        const bool green = passing > 0 ? passing < 1.2f : undead || rebirth > wispsAt;
+        haunt = bound(haunt + (green ? .55f : -.8f) * step, 0, 1);
     }
     // A controller aims with the right stick. At rest, the sword follows the way he moves, or looks.
     void padAim(float &dx, float &dy) const
@@ -1999,6 +2074,16 @@ struct Run
                 moveScarf();
                 continue;
             }
+            if (rebirth > 0 || passing > 0)
+            {
+                if (rebirth > 0)
+                    playRebirth(queued);
+                else
+                    playPassing();
+                queued = 0;
+                moveScarf();
+                continue;
+            }
             float dx = mx + cam - x, dy = my - chest() - viewDrop();
             if (pad)
                 padAim(dx, dy);
@@ -2040,6 +2125,25 @@ struct Run
     void eclipseFlare();
     void kingWalks(const Enemy &v, float a, float b);
     void title();
+    void raiseDead();
+    void beginRebirth(Enemy &b);
+    void endRebirth();
+    void playRebirth(int taps);
+    void beginPassing(Enemy &b);
+    void playPassing();
+    void victory();
+    void clearGhosts();
+    void standBy();
+    void deadKing(Enemy &b);
+    void ghosts();
+    bool phased() const;
+    float presence() const;
+    void deadKingArt(const Enemy &v, float a, float b);
+    void fallenKing(const Enemy &v, float a, float b);
+    void graveyard(float offset);
+    void hauntFront(float offset);
+    void ghostFire(float a, float b, float w, float h, int i, float alpha = 1, float lean = 0);
+    void deadTitle();
     void arrowRain();
     void cutlineArt(const Enemy &v, float a, float b);
     void setSky();

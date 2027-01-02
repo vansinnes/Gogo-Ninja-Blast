@@ -9,6 +9,8 @@ uniform float cam;
 uniform float clock;
 uniform float water_line;
 uniform bool full;
+// How far the undead Oni King has turned the night green, from 0 to 1.
+uniform float haunt = 0.0;
 // The stage's sky shrunk to a few pixels: image-based light from every side.
 uniform sampler2D environment : filter_linear, repeat_disable;
 uniform float environment_mean;

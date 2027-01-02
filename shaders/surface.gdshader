@@ -49,6 +49,9 @@ void fragment() {
 	float self = smoothstep(0.25, 0.6, paint.r - paint.b) * smoothstep(0.75, 0.98, peak) * smoothstep(0.25, 0.5, paint.g);
 	self = max(max(self, danger * 0.6), max(smoothstep(0.85, 1.0, peak - spread * 0.5), 1.0 - solid));
 
+	// So does ghost fire.
+	self = max(self, haunt * smoothstep(0.2, 0.42, paint.g - max(paint.r, paint.b)) * smoothstep(0.5, 0.8, peak));
+
 	// Bloom pales a pure red to pink, so it starts out deeper.
 	base *= mix(vec3(1.0), vec3(1.0, 0.55, 0.65), danger);
 
