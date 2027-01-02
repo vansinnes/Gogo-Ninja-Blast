@@ -10,6 +10,7 @@ inline constexpr Tile DroneArt = {0,74,68,43};
 inline constexpr Tile RunnerArt = {342,74,74,80};
 inline constexpr Tile RocketArt = {0,156,42,19};
 inline constexpr Tile BurstArt = {86,156,91,43};
+inline constexpr Tile CrowArt = {242,156,58,43};
 inline constexpr Tile PuffArt = {179,156,13,12};
 inline constexpr Tile ImpactArt = {194,156,45,29};
 } // namespace blast
