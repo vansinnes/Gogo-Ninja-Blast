@@ -16,10 +16,17 @@ inline constexpr Tile RubbleArt = {540, 400, 40, 40};  // Eight pieces, each rub
 inline constexpr Tile CrackArt = {0, 584, 256, 64};    // Cracks along the top of a roof, from few to many: three, each crackStep on.
 inline constexpr int boltStep = 132, lanternStep = 60, wreckStep = 100, strikeStep = 164, sparkStep = 68,
                      rubbleStep = 44, crackStep = 264;
-// The storm over a stage.
+// The storm over a stage: a strike that is marked before it lands, and lightning far away that only lights the sky.
 struct Sky
 {
-    float unused = 0;
+    // Time until a strike may be marked, then until the marked one lands. It lands at x on the roof of ledge plat.
+    float next = 0, ttl = 0, x = 0, roof = 0;
+    int plat = 0, art = 0;
+    // Time until the next distant lightning, its place on the screen, and how many times it flickers.
+    float far = 0, farX = 0;
+    int flickers = 2;
+    // Seconds since each of them.
+    float age = 9, farAge = 9;
 };
 // A part of a roof that falls in when the ninja stands on it.
 struct Weak

@@ -16,6 +16,9 @@ uniform int kind;
 uniform float falls;
 // How far the sky has darkened for the Oni King's great attacks, from 0 to 1.
 uniform float gloom = 0.0;
+// How bright lightning makes the sky, from 0 to 1, and where it is.
+uniform float flash = 0.0;
+uniform float flash_x = 320.0;
 
 // How wide the moon, sun or eclipse of each stage is, from its middle to its rim, in pixels of the art.
 const float DISC[5] = float[5](55.5, 69.0, 0.0, 52.0, 82.0);
@@ -133,6 +136,16 @@ void fragment() {
 		vec3 face = ((color - 0.8) * 1.15 + 0.84) * vec3(0.93, 1.0, 1.04);
 		face *= 1.03 - 0.1 * ball * ball * ball;
 		color = mix(color, kind == 3 ? vec3(1.0, 0.97, 0.66 - 0.3 * ball) * (0.3 + 0.75 * sharp.g) : face, disc);
+	}
+
+	// Lightning shines through the clouds from behind, mostly around the bolt. The city before them stays dark.
+	if (flash > 0.0) {
+		float cloud = smoothstep(0.38, 0.72, banks(at * vec2(0.9, 2.2) + vec2(cam * 0.05, 400.0), clock * 0.02));
+		float near_bolt = exp(-abs(at.x - flash_x) / 160.0);
+		float above = smoothstep(300.0, 90.0, at.y);
+		// It follows the clouds of the art and never covers all of it, so the sky never turns white.
+		float shine = (0.06 + 0.5 * cloud + 0.5 * smoothstep(0.15, 0.6, luma(color))) * (0.24 + 0.76 * near_bolt) * above;
+		color = mix(color, max(color, vec3(0.7, 0.85, 1.0)), shine * flash);
 	}
 
 	float low = smoothstep(205.0, 310.0, at.y);

@@ -1684,6 +1684,8 @@ struct Run
         for (auto &q : blasts)
             q.ttl -= step;
         cutAge += step;
+        sky.age += step;
+        sky.farAge += step;
         const Enemy &b = enemies[0];
         const bool dark = stage == EclipseShrine && b.hp > 0 && b.vault <= 0 && b.stun <= 0 &&
                           (roar > 0 || (assault(b) == Cutline && (b.attack > 0 || b.clock < cutLead)) ||
@@ -1797,6 +1799,10 @@ struct Run
     void cutlineArt(const Enemy &v, float a, float b);
     void setSky();
     void lightning();
+    bool aimBolt();
+    void strike();
+    void slay(Enemy &b, int damage);
+    float skyLight() const;
     void skyBack(float offset);
     void skyFront(float offset);
     void setCrumble();
