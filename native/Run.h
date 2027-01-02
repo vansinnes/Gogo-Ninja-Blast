@@ -1707,7 +1707,10 @@ struct Run
             const float top = q.top(x), before = q.top(lastX);
             const bool descending = lastFloor >= 0 && vy >= 0 && (q.type == 5 || plats[lastFloor].type == 5) &&
                                     y < top && top - y < 6;
-            const float reach = lastFloor >= 0 && plats[lastFloor].type == 5 ? 4.f : 0.f;
+            // The same goes for one who flies in low over stairs that lead onto it.
+            const bool overStairs = (i > 0 && i < np && plats[i - 1].type == 5 && lastX <= q.x && q.x - plats[i - 1].x - plats[i - 1].w < 1) ||
+                                    (i + 1 < np && plats[i + 1].type == 5 && lastX >= q.x + q.w && plats[i + 1].x - q.x - q.w < 1);
+            const float reach = overStairs || (lastFloor >= 0 && plats[lastFloor].type == 5) ? 4.f : 0.f;
             if (!descending && (last > before + reach || y < top || (vy < 0 && q.type != 5)))
                 continue;
             // Where stairs meet a terrace both are in reach. Stand on the higher one.

@@ -156,7 +156,7 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
         if (now > 0 && (before <= .1f || now <= bodyHalf))
         {
             // Crossing it stops him at once. One who falls past a corner is eased out instead.
-            x = before <= .1f ? stand : x - side * low(now, 240 * dt);
+            x = stand + side * (before <= .1f ? 0 : high(0, low(now, before) - 240 * dt));
             dash = low(dash, 0);
             if (vx * side > 0)
                 vx = 0;
