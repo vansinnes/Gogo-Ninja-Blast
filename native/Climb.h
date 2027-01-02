@@ -11,9 +11,9 @@ struct Tower
 };
 inline constexpr Tower towers[] = {
     // Moonlit Roofs
-    {Roofs, 3, 60, 44, -30, 64},
+    {Roofs, 10, 182, 48, -34, 64}, {Roofs, 25, 184, 48, -18, 64}, {Roofs, 26, 196, 46, -240, 64},
     // Moon Gate Temple
-
+    {MoonGate, 13, 164, 48, -44, 64}, {MoonGate, 22, 168, 50, -186, 64},
     // Jade Falls
 
     // Ember Keep
@@ -44,9 +44,13 @@ struct Treasure
 };
 inline constexpr Treasure treasures[] = {
     // Moonlit Roofs
-
+    {Roofs, 10, 324, 150}, {Roofs, 10, 324, 98}, {Roofs, 10, 286, 38}, {Roofs, 10, 246, -2},
+    {Roofs, 25, 324, 158}, {Roofs, 25, 324, 106}, {Roofs, 25, 286, 46}, {Roofs, 25, 248, 8},
+    {Roofs, 26, 334, -66}, {Roofs, 26, 334, -118}, {Roofs, 26, 298, -176}, {Roofs, 26, 258, -212},
     // Moon Gate Temple
-
+    {MoonGate, 13, 304, 146}, {MoonGate, 13, 304, 94}, {MoonGate, 13, 266, 36}, {MoonGate, 13, 228, -2},
+    {MoonGate, 22, 314, 150}, {MoonGate, 22, 314, 98}, {MoonGate, 22, 274, 38}, {MoonGate, 22, 234, 0},
+    {MoonGate, 22, 234, -52}, {MoonGate, 22, 276, -112}, {MoonGate, 22, 314, -150},
     // Jade Falls
 
     // Ember Keep
@@ -59,9 +63,9 @@ struct Guest
 };
 inline constexpr Guest guests[] = {
     // Moonlit Roofs
-
+    {Roofs, 10, Flyer, 285, 10}, {Roofs, 25, Flyer, 286, 14}, {Roofs, 26, Flyer, 296, -200},
     // Moon Gate Temple
-
+    {MoonGate, 13, Flyer, 266, 0}, {MoonGate, 22, Flyer, 274, 10}, {MoonGate, 22, Drone, 274, -190},
     // Jade Falls
 
     // Ember Keep

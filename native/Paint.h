@@ -82,9 +82,12 @@ inline constexpr Prop templeProps[] = {
     {2, 52, temple::Maple, .75f},    {2, 20, temple::Stone, .42f},   {2, 300, temple::Stone, .42f},
     {5, 44, temple::Gallery, .75f},  {7, 22, temple::Fox, .42f},     {7, 92, temple::Ema, .5f},
     {7, 184, temple::Stone, .42f},   {10, 16, temple::Maple, .7f},   {12, 92, temple::Bell, .56f},
-    {15, 110, temple::Maple, .6f},   {17, 20, temple::Fox, .42f},    {17, 88, temple::Torii, .4f},
-    {20, 24, temple::House, .7f},    {20, 118, temple::Ema, .5f},    {22, 20, temple::Stone, .42f},
-    {22, 96, temple::Maple, .5f},    {22, 193, temple::Hall, .75f}};
+    {19, 110, temple::Maple, .6f},   {21, 20, temple::Fox, .42f},    {21, 88, temple::Torii, .4f},
+    {28, 24, temple::House, .7f},    {28, 118, temple::Ema, .5f},    {30, 20, temple::Stone, .42f},
+    {30, 96, temple::Maple, .5f},    {30, 193, temple::Hall, .75f},
+    {13, 30, temple::Stone, .42f},   {14, 60, temple::Maple, .6f},   {14, 224, temple::Stone, .42f},
+    {15, 66, temple::House, .7f},    {16, 60, temple::Fox, .42f},    {22, 36, temple::Fox, .42f},
+    {23, 120, temple::Bell, .56f},   {24, 30, temple::Maple, .7f},   {25, 70, temple::Ema, .5f}};
 inline void Run::templeBack()
 {
     const Tile sky = temple::Sky;
