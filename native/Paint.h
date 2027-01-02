@@ -531,8 +531,8 @@ inline void Run::ninja(float px, float py)
         sprite(cell, px + shift - left * .5f, py - hero::originY * .5f, side * hero::cellW * .5f, hero::cellH * .5f, 0,
                tint, alpha, hero::sheet);
     };
-    // Draws a tile turned by theta, with its point (jx, jy) at a, b. Godot turns a tile before it mirrors
-    // it, so theta is the same on both sides.
+    // Draws a tile turned by theta, with its point (jx, jy) at a, b. A tile is turned before it is mirrored
+    // (see paint_one in stage_view.gd), so theta is the same on both sides.
     const auto part = [&](Tile q, float a, float b, float jx, float jy, float theta) {
         const float lx = q.w * .5f - jx, ly = q.h * .5f - jy, c = cosine(theta), s = sine(theta);
         sprite(q, px + side * (a + lx * c - ly * s) * .5f - q.w * .25f, py + (b + lx * s + ly * c) * .5f - q.h * .25f,

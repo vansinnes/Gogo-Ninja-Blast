@@ -459,7 +459,13 @@ static func tint_of(list: PackedFloat32Array, i: int) -> Color:
 static func paint_one(item: CanvasItem, art: Array[Texture2D], list: PackedFloat32Array, i: int, tint: Color) -> void:
 	var size := Vector2(absf(list[i + 2]), list[i + 3])
 	var flip := -1.0 if list[i + 2] < 0.0 else 1.0
-	item.draw_set_transform(Vector2(list[i], list[i + 1]) + size * 0.5, list[i + 4], Vector2(flip, 1.0))
+	# Turn the sprite, then mirror it. draw_set_transform does this in Godot 4.5 but the other way round
+	# from 4.6 on, so the steps are written out here.
+	var turn := Transform2D(list[i + 4], Vector2.ZERO)
+	turn.x.x *= flip
+	turn.y.x *= flip
+	turn.origin = Vector2(list[i], list[i + 1]) + size * 0.5
+	item.draw_set_transform_matrix(turn)
 	item.draw_texture_rect_region(art[int(list[i + 11])], Rect2(-size * 0.5, size),
 		Rect2(list[i + 6], list[i + 7], list[i + 8], list[i + 9]), tint)
 
