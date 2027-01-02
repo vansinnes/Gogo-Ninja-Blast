@@ -44,15 +44,16 @@ const CUT_FROM := Vector2(470, -10)
 const CUT_TO := Vector2(170, 370)
 # What each kind of controller prints on its buttons, by the order in main.gd. Without one, Xbox names show.
 const PAD_NAMES: Array[Array] = [
-	["A", "LB", "X", "RT", "B", "LT", "MENU"],
-	["A", "LB", "X", "RT", "B", "LT", "MENU"],
-	["CROSS", "L1", "SQUARE", "R2", "CIRCLE", "L2", "OPTIONS"],
-	["B", "L", "Y", "ZR", "A", "ZL", "+"],
+	["A", "LB", "X", "RT", "B", "LT", "MENU", "Y"],
+	["A", "LB", "X", "RT", "B", "LT", "MENU", "Y"],
+	["CROSS", "L1", "SQUARE", "R2", "CIRCLE", "L2", "OPTIONS", "TRIANGLE"],
+	["B", "L", "Y", "ZR", "A", "ZL", "+", "X"],
 ]
 const TIPS: Array[String] = [
 	"One hit is fatal. Lanterns mark checkpoints.", "Crouch under throwing stars and rockets.",
 	"Cut stars. A cut rocket explodes wide.", "Crows come from both sides. Watch the edges.",
 	"Be in the air when the Oni King lands.", "Jump over his waist-high cut, or crouch.",
+	"Kills fill the ultimate. Nothing hurts you in it.", "You can walk in the tornado, but not jump.",
 	"Push into a wall to climb, then jump off it.", "Go from wall to wall. Stay clear of thorns.",
 ]
 
@@ -393,16 +394,17 @@ func paint_controls(item: CanvasItem) -> void:
 		["Jump, twice for a double jump", ["SPACE", "W"], [names[0], names[1]]],
 		["Aim the katana", ["MOUSE"], ["R STICK"]],
 		["Slash, hold to chain", ["LEFT CLICK"], [names[2], names[3]]],
+		["Tornado, when the gauge is full", ["RIGHT CLICK"], [names[7]]],
 		["Crouch and sneak", ["S", "DOWN"], ["DOWN"]],
 		["Dash through attacks", ["SHIFT"], [names[4], names[5]]],
 		["Pause", ["ESC", "P"], [names[6]]],
 		["Sound, full screen, graphics", ["M", "F", "G"], []],
 	]
 	for i in rows.size():
-		var y := 79.0 + i * 21.5
+		var y := 77.0 + i * 19.3
 		var show_row := ease_out(page * 1.6 - i * 0.07)
 		if i % 2 == 0:
-			slab(item, Rect2(46, y - 14, 540, 21.5), Color(0.3, 0.5, 1.0, 0.085 * t))
+			slab(item, Rect2(46, y - 13, 540, 19.3), Color(0.3, 0.5, 1.0, 0.085 * t))
 		words_at(item, PLAIN, rows[i][0], Vector2(62 - (1.0 - show_row) * 20, y), 11.0, Color(IVORY, show_row))
 		for side in 2:
 			var x := 258.0 if side == 0 else 430.0
@@ -410,7 +412,7 @@ func paint_controls(item: CanvasItem) -> void:
 				x = keycap(item, text, Vector2(x, y - 0.3), key_color if side == 0 else pad_color)
 	slab(item, Rect2(46, 249, 538, 0.8), Color(PALE, 0.35 * t))
 	for i in TIPS.size():
-		var at := Vector2(68 if i % 2 == 0 else 330, 269 + (i / 2) * 15)
+		var at := Vector2(68 if i % 2 == 0 else 330, 264 + (i / 2) * 12.5)
 		var middle := at + Vector2(-7, -3.2)
 		shape(item, PackedVector2Array([middle + Vector2(0, -2.6), middle + Vector2(2.6, 0), middle + Vector2(0, 2.6), middle + Vector2(-2.6, 0)]), Color(SCARLET, t))
 		words_at(item, PLAIN, TIPS[i], at, 9.5, Color(AMBER.lerp(IVORY, 0.35), t))

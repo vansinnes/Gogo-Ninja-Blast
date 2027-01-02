@@ -1,6 +1,7 @@
 #pragma once
 #include "Entrance.h"
 #include "Paint.h"
+#include "Whirl.h"
 namespace blast
 {
 // The Oni King's entrance at Eclipse Shrine: he walks in under the dark sun, his eyes light up, and his name fills

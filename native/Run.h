@@ -76,7 +76,8 @@ enum Key
     Full = 1024,
     Up = 2048,
     Down = 4096,
-    Dev = 8192
+    Dev = 8192,
+    Ultimate = 16384
 };
 // What the player holds, for the names of the buttons on screen.
 enum Pad
@@ -125,6 +126,8 @@ enum Cue
     Ignite,
     Scrape,
     Kick,
+    Tornado,
+    Ready,
     Count
 };
 enum Kind
@@ -225,6 +228,13 @@ constexpr float kickSpeed = 240, kickLift = 390, kickLoss = 95, kickLock = .15f,
 constexpr float vaultReach = 14;
 // How high above his feet his blade enters the wall while he slides.
 constexpr float bladeHeight = 44;
+// The ultimate. Every kill fills one of furyFull parts of the gauge. Right click spends a full one on a tornado that
+// lasts whirlTime. It hits everything around the ninja every whirlGap, and each hit does whirlHarm, where a slash does 1.
+// It reaches whirlReach to both sides, whirlTall up from his feet and whirlDeep below them. Nothing harms him in it, nor
+// for whirlGrace after it. He can walk, but he cannot jump, dash or climb.
+constexpr int furyFull = 8;
+constexpr float whirlTime = 2, whirlGap = .2f, whirlHarm = 1.5f, whirlGrace = .4f;
+constexpr float whirlReach = 120, whirlTall = 150, whirlDeep = 22, whirlFall = 260;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -326,7 +336,9 @@ struct Platform
 };
 struct Enemy
 {
-    int kind, hp, platform;
+    int kind;
+    float hp;
+    int platform;
     float x, y, base, clock;
     int dir = -1, lastHit = -1;
     float flash = 0, attack = 0, target = 0, vault = 0, launch = 0;
@@ -388,7 +400,8 @@ struct Run
     int pad = NoPad, pauseRow = 0;
     // Where the right stick points, or zero while it is at rest.
     float stickX = 0, stickY = 0;
-    int stage = 0, choice = 0, sounds = 0, held = 0, pressed = 0, queued = 0;
+    int stage = 0, choice = 0, held = 0, pressed = 0, queued = 0;
+    long long sounds = 0; // one bit for each Cue
     bool muted = false, fullscreen = false;
     float mx = 320, my = 180, lastMx = -1, lastMy = -1, acc = 0, time = 0, world = 0, elapsed = 0;
     Platform plats[maxPlats]; // np strips, and then nt towers
@@ -420,6 +433,10 @@ struct Run
     // flip is the time left of a double jump's front flips, and flipDir the way he faced when it started.
     float sheathed = 1, flip = 0;
     int flipDir = 1, slashDir = 1;
+    // fury is how full the gauge of the ultimate is, and whirl the time left of its tornado. whirlBeat is the time until
+    // it strikes again, and furyGlow how long the word that it is ready still shows.
+    int fury = 0, saveFury = 0;
+    float whirl = 0, whirlBeat = 0, furyBuffer = 0, furyGlow = 0;
     // landed is the time left of his landing pose.
     float landed = 0;
     // The tails of his scarf, in the world, and the knot they hang from, measured from between his feet.
@@ -472,7 +489,7 @@ struct Run
     void sound(int s)
     {
         if (!muted)
-            sounds |= 1 << s;
+            sounds |= 1LL << s;
     }
     void mark(float a, float b, float size, int kind)
     {
@@ -491,7 +508,7 @@ struct Run
         auto q = plats[i];
         float a = q.x + pos * q.w, b = q.y - (hovers(kind) ? 76 : 0);
         enemies[ne++] = {kind,
-                         toughness(kind),
+                         float(toughness(kind)),
                          i,
                          a,
                          b,
@@ -511,6 +528,7 @@ struct Run
             saveKills = kills;
             saveStash = stash;
             saveScore = score;
+            saveFury = fury;
         }
         stage = num;
         mode = Running;
@@ -521,6 +539,8 @@ struct Run
         kills = saveKills;
         stash = saveStash;
         score = saveScore;
+        fury = saveFury;
+        whirl = furyBuffer = furyGlow = 0;
         for (auto &q : shots)
             q.ttl = 0;
         for (auto &q : sparks)
@@ -617,7 +637,7 @@ struct Run
     }
     void start(int first = 0)
     {
-        deaths = kills = score = stash = 0;
+        deaths = kills = score = stash = fury = 0;
         elapsed = 0;
         // Every game gets its own run of chances.
         seed ^= int(time * 1000);
@@ -831,7 +851,7 @@ struct Run
     // One hit is fatal. load() brings the ninja back at the last checkpoint.
     void hurt()
     {
-        if (god || iframe > 0 || dash > 0 || mode != Running)
+        if (god || iframe > 0 || dash > 0 || whirl > 0 || mode != Running)
             return;
         shake = high(shake, 5);
         burst(x, chest(), 26, 0xff3a46, 190);
@@ -989,6 +1009,8 @@ struct Run
     }
     bool cone(float dx, float dy, float reach)
     {
+        if (whirl > 0)
+            return swept(dx, dy, reach - 83);
         float distance = dx * dx + dy * dy, dot = dx * cosine(swingAim) + dy * sine(swingAim);
         return slash > 0 && slash <= slashTime - cutStart && distance < reach * reach &&
                (distance < 350 || (dot > 0 && dot * dot > distance * .126f));
@@ -1146,7 +1168,7 @@ struct Run
     void tremor(Enemy &b)
     {
         quake -= dt;
-        if (quake < quakeTime - quakeHit || floorId < 0 || daze > 0 || god)
+        if (quake < quakeTime - quakeHit || floorId < 0 || daze > 0 || god || whirl > 0)
             return;
         daze = stunTime;
         dash = slash = vx = buffer = swordBuffer = dashBuffer = 0;
@@ -1296,12 +1318,13 @@ struct Run
     }
     void clash(float a, float b)
     {
-        shake = 2;
-        stop = .033f;
+        shake = high(shake, 2);
+        // The tornado hits too often to halt the game each time.
+        stop = whirl > 0 ? 0 : .033f;
         sound(Clash);
         burst(a, b, 10, 0xffec94, 156);
         score += 40;
-        if (sine(swingAim) > .59f && floorId < 0)
+        if (whirl <= 0 && sine(swingAim) > .59f && floorId < 0)
         {
             vy = -290;
             air = 1;
@@ -1320,7 +1343,7 @@ struct Run
         if (b.hp)
             return;
         burst(b.x, cy, 28, 0xff4162, 211);
-        kills++;
+        slain();
         score += 150;
     }
     float crowEdge(int dir) const
@@ -1408,7 +1431,7 @@ struct Run
             if (cone(dx, c.y - chest(), 83))
             {
                 c.live = false;
-                kills++;
+                slain();
                 clash(c.x, c.y);
                 burst(c.x, c.y, 18, 0x6a5cc0, 190);
             }
@@ -1442,13 +1465,13 @@ struct Run
                     boss(b);
                     continue;
                 }
-                b.hp--;
+                b.hp = high(0, b.hp - (whirl > 0 ? whirlHarm : 1));
                 b.flash = .115f;
                 clash(b.x, cy);
                 if (!b.hp)
                 {
                     burst(b.x, cy, 28, 0xff4162, 211);
-                    kills++;
+                    slain();
                     score += 150;
                     if (b.kind == Demon)
                     {
@@ -1629,6 +1652,13 @@ struct Run
             dashBuffer = .085f;
         if ((taps & Cut) && !clickBlocked)
             swordBuffer = .078f;
+        if (taps & Ultimate)
+            furyBuffer = .15f;
+        if (furyBuffer > 0 && fury >= furyFull && whirl <= 0 && dash <= 0 && daze <= 0)
+            beginWhirl();
+        // In the tornado he can only walk.
+        if (whirl > 0)
+            buffer = dashBuffer = swordBuffer = 0;
         if (floorId >= 0)
             coy = .09f;
         if (fly)
@@ -1666,7 +1696,7 @@ struct Run
                 iframe = high(iframe, .18f);
                 sound(Dash);
             }
-            if (!clickBlocked && ((keys & Cut) || swordBuffer > 0) && lock <= 0)
+            if (!clickBlocked && ((keys & Cut) || swordBuffer > 0) && lock <= 0 && whirl <= 0)
             {
                 swordBuffer = 0;
                 swingAim = aim;
@@ -1710,7 +1740,7 @@ struct Run
             else if (clinging)
                 holdWall(keys);
             else
-                vy = low(575, vy + dt * 1050);
+                vy = low(whirl > 0 ? whirlFall : 575, vy + dt * 1050);
             y += vy * dt;
         }
         x = bound(x, 12, end - 12);
@@ -1759,6 +1789,7 @@ struct Run
                 saveScore = score;
                 saveStash = stash;
                 saveKills = kills;
+                saveFury = fury;
                 banner = 1.45f;
                 sound(Checkpoint);
                 burst(x, y - 26, 28, 0x60ffee);
@@ -1769,7 +1800,7 @@ struct Run
         }
         if (floorId >= 0 || dash > 0 || fly)
             flip = 0;
-        crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && !fly;
+        crouch = ((keys & Down) || daze > 0) && floorId >= 0 && dash <= 0 && whirl <= 0 && !fly;
         if (y > 404 && god)
         {
             // God mode survives a fall by going back to the last solid ground.
@@ -1903,6 +1934,8 @@ struct Run
             coy -= dt;
             swordBuffer -= dt;
             dashBuffer -= dt;
+            furyBuffer -= dt;
+            furyGlow -= dt;
             slash -= dt;
             if (slash <= 0)
                 sheathed = low(1, sheathed + dt / ((held & Cut) ? slashGap - slashTime : sheatheTime));
@@ -1927,6 +1960,7 @@ struct Run
                 aim = angle(dy, dx);
             if (daze <= 0 && mag(dx) > 2)
                 face = sign(dx);
+            spin();
             platforms();
             crumble();
             move(queued);
@@ -1966,7 +2000,13 @@ struct Run
     void lightning();
     bool aimBolt();
     void strike();
-    void slay(Enemy &b, int damage);
+    void slay(Enemy &b, float damage);
+    void beginWhirl();
+    void spin();
+    bool swept(float dx, float dy, float extra) const;
+    void slain();
+    void tornado(float px, float py, bool front);
+    void furyBar();
     float skyLight() const;
     void skyBack(float offset);
     void skyFront(float offset);
