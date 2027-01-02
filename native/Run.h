@@ -1662,6 +1662,8 @@ struct Run
                 vx = kickDir * kickSpeed;
             else if (direction)
                 vx = direction * (crouch ? sneakSpeed : 214.f);
+            else if (leapt && !grip)
+                vx *= .998f; // A kick carries him across by itself.
             else
                 vx *= floorId >= 0 ? .38f : .77f;
             if (!(keys & Jump) && vy < -165 && !(grip && climb > 0))

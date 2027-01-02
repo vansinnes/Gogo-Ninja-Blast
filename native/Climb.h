@@ -142,9 +142,17 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
     }
     int key = 0;
     walls([&](int side, float face, float top, float bottom) {
-        if (y <= top + 1 || y - tall >= bottom - 1)
+        if (y <= top || y - tall >= bottom - 1)
             return;
         const float stand = face - side * bodyHalf, before = (lastX - stand) * side, now = (x - stand) * side;
+        // Feet that only just miss the top land on it.
+        if (y - top < 2 && now > 0 && now <= bodyHalf + 6 && (direction == side || dash > 0))
+        {
+            y = top;
+            if (now < 4.1f)
+                x = stand + side * 4.1f; // where the floor begins to hold him
+            return;
+        }
         if (now > 0 && (before <= .1f || now <= bodyHalf))
         {
             // Crossing it stops him at once. One who falls past a corner is eased out instead.
@@ -162,6 +170,9 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
             key = rounded(face) * 2 + (side > 0);
         }
     });
+    // He steps onto the top without flying far over it, since some roofs are narrow.
+    if (grip && !wallSide && vy < -130)
+        vy = -130;
     if (!wallSide || floorId >= 0)
         return;
     // A new wall gives back his climb, his double jump and his air dash.
