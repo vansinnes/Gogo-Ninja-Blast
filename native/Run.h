@@ -145,6 +145,11 @@ constexpr float impactBlast = 40, wideBlast = 100;
 // Shots fly at head height, which is above the top of a crouching ninja.
 constexpr float headHeight = 34, sneakSpeed = 88;
 constexpr float flySpeed = 200;
+// Crows come from either side for as long as a stage lasts. A sign shows for at least crowWarning, and a crow stops
+// steering crowLock before it reaches the ninja. Head-high ones pass over a crouch, low ones have to be jumped or cut.
+constexpr float crowWarning = .85f, crowLock = .42f, crowHigh = 39, crowLow = 13;
+// How far ahead a crow looks for buildings, and the least distance it gives the ninja to see it coming.
+constexpr float crowSight = 70, crowNotice = 260;
 // Each slash draws the sword for drawTime, then swings it for the rest of slashTime. It is back in its
 // scabbard before the next slash while the button is held, and after the longer sheatheTime otherwise.
 constexpr float slashTime = .146f, slashGap = .218f, drawTime = .046f, sheatheTime = .26f;
@@ -227,6 +232,13 @@ struct Shot
     float x, y, vx, vy, ttl;
     bool rocket = false;
 };
+// A crow that flies across the screen. It waits beyond the edge until wait runs out, with a warning shown there.
+struct Crow
+{
+    float x, y, vy, wait, height;
+    int dir;
+    bool live, locked;
+};
 struct Blast
 {
     float x, y, ttl, radius;
@@ -261,6 +273,8 @@ struct Run
     Enemy enemies[48];
     Shot shots[100]{};
     Blast blasts[12]{};
+    Crow crows[4]{};
+    float flock = 0; // until the next crow
     Mote sparks[180]{};
     Jewel gems[90];
     int np = 0, ne = 0, ng = 0, shotId = 0, blastId = 0, sparkId = 0, seed = 123;
@@ -354,6 +368,9 @@ struct Run
             q.ttl = 0;
         for (auto &q : blasts)
             q.ttl = 0;
+        for (auto &q : crows)
+            q.live = false;
+        flock = 3 + random() * 3;
         if (stage == EclipseShrine)
         {
             plats[np++] = {0, 289, 640, 0};
@@ -422,6 +439,8 @@ struct Run
     {
         deaths = kills = score = stash = 0;
         elapsed = 0;
+        // Every game gets its own run of chances.
+        seed ^= int(time * 1000);
         load(first);
         sound(Menu);
     }
@@ -908,8 +927,112 @@ struct Run
             }
         }
     }
+    void clash(float a, float b)
+    {
+        shake = 2;
+        stop = .033f;
+        sound(Clash);
+        burst(a, b, 10, 0xffec94, 156);
+        score += 40;
+        if (sine(swingAim) > .59f && floorId < 0)
+        {
+            vy = -290;
+            air = 1;
+        }
+    }
+    float crowEdge(int dir) const
+    {
+        return cam + (dir > 0 ? -30 : 670);
+    }
+    void sendCrow(int dir, float height, float wait)
+    {
+        for (auto &c : crows)
+            if (!c.live)
+            {
+                // Near the edge of the screen it comes in later, which leaves as much time to react as anywhere else.
+                wait += high(0, crowNotice - mag(x - crowEdge(dir))) / 205;
+                c = {crowEdge(dir), bound(y - 100 + random() * 90, 62 - viewDrop(), 300), 0, wait, height, dir, true, false};
+                return;
+            }
+    }
+    // Crows never pass through a building, so they climb over whatever is just ahead.
+    float clearance(float a, int dir) const
+    {
+        float top = 1000;
+        for (int i = 0; i < np; ++i)
+        {
+            const auto &q = plats[i];
+            if (q.type != 3 && a + high(0, dir * crowSight) > q.x && a - high(0, -dir * crowSight) < q.x + q.w)
+                top = low(top, low(q.top(a), q.top(a + dir * crowSight)));
+        }
+        return top - crowLow;
+    }
+    void flyCrows()
+    {
+        flock -= dt;
+        if (flock <= 0)
+        {
+            const bool shrine = stage == EclipseShrine;
+            const int dir = random() < .5f ? 1 : -1;
+            const float height = random() < .5f ? crowHigh : crowLow;
+            sendCrow(dir, height, crowWarning);
+            // Sometimes one follows from the other side, at the same height so that a single move can beat both.
+            const bool pair = !shrine && random() < .2f + tier() * .08f;
+            if (pair)
+                sendCrow(-dir, height, crowWarning + .3f);
+            sound(Warning);
+            flock = shrine ? 6 + random() * 6
+                           : 2.2f - tier() * .2f + random() * (4 - tier() * .5f) + (pair ? .8f : 0.f);
+        }
+        for (auto &c : crows)
+        {
+            if (!c.live)
+                continue;
+            if (c.wait > 0)
+            {
+                c.wait -= dt;
+                c.x = crowEdge(c.dir);
+                // Close to the edge there is no time to steer after coming in, so it lines up while it waits.
+                if (mag(x - c.x) < crowNotice)
+                    c.y += bound(y - c.height - c.y, -200 * dt, 200 * dt);
+                c.y = low(c.y, clearance(c.x, c.dir));
+                continue;
+            }
+            // One from behind also keeps up with the camera, so running away does not shake it off.
+            const float speed = 205 + tier() * 15 + high(0, camSpeed * c.dir), ahead = (x - c.x) * c.dir;
+            if (ahead < crowLock * high(speed - vx * c.dir, 60))
+                c.locked = true;
+            // A stunned ninja cannot dodge, so crows pass high above.
+            float goal = daze > 0 ? y - 110 : c.locked ? c.y : y - c.height;
+            const float roof = clearance(c.x, c.dir);
+            const bool climb = roof < low(goal, c.y);
+            goal = low(goal, roof);
+            const float limit = climb || daze > 0 ? 520.f : 170.f;
+            c.vy += (bound((goal - c.y) * 7, -limit, limit) - c.vy) * dt * 16;
+            c.x += c.dir * speed * dt;
+            c.y += c.vy * dt;
+            if (c.x < cam - 60 || c.x > cam + 700)
+            {
+                c.live = false;
+                continue;
+            }
+            const float dx = c.x - x;
+            if (cone(dx, c.y - chest(), 83))
+            {
+                c.live = false;
+                kills++;
+                clash(c.x, c.y);
+                burst(c.x, c.y, 18, 0x6a5cc0, 190);
+            }
+            else if (daze <= 0 && mag(dx) < 21 && mag(c.y - chest()) < (crouch ? 15 : 24))
+                hurt();
+        }
+    }
     void foes()
     {
+        flyCrows();
+        if (mode != Running)
+            return;
         for (int i = 0; i < ne; ++i)
         {
             auto &b = enemies[i];
@@ -925,16 +1048,7 @@ struct Run
                 b.lastHit = swings;
                 b.hp--;
                 b.flash = .115f;
-                shake = 2;
-                stop = .033f;
-                sound(Clash);
-                burst(b.x, cy, 10, 0xffec94, 156);
-                score += 40;
-                if (sine(swingAim) > .59f && floorId < 0)
-                {
-                    vy = -290;
-                    air = 1;
-                }
+                clash(b.x, cy);
                 if (!b.hp)
                 {
                     burst(b.x, cy, 28, 0xff4162, 211);
