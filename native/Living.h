@@ -33,6 +33,7 @@ struct Weak
 {
     float x, w;
     int plat;
+    float age = 0; // since the ninja set it off, or 0 while it holds
 };
 constexpr int maxWeak = 16;
 struct Lantern

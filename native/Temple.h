@@ -22,3 +22,8 @@ inline constexpr Tile Trees = {0, 944, 1020, 210};
 inline constexpr Tile Wall = {373, 409, 384, 240};
 inline constexpr Tile Water = {0, 1359, 384, 120};
 } // namespace blast::temple
+namespace blast
+{
+// The sheet's index in the ART list in main.gd.
+constexpr int templeSheet = 3;
+} // namespace blast

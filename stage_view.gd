@@ -97,6 +97,8 @@ var sheets: Array[Texture2D]
 var commands := PackedFloat32Array()
 var marks := PackedFloat32Array()
 var ledges := PackedFloat32Array()
+# The parts of roofs that can fall in. Nothing may grow or hang there.
+var weak := PackedFloat32Array()
 var world_start := 0
 var actor_start := 0
 var hud_start := 0
@@ -329,6 +331,7 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 	drop = info[6]
 	marks = canvas.marks()
 	ledges = canvas.ledges()
+	weak = canvas.weak_spots()
 	if int(info[0]) != stage:
 		enter(int(info[0]))
 		watch_again()
@@ -438,8 +441,10 @@ func plant(look: Dictionary) -> void:
 			while x < minf(at + wide, end):
 				var middle := 1.0 - absf((x - at) / wide * 2.0 - 1.0)
 				var group := TALL_TUFTS if random.randf() < middle * 0.8 else LOW_TUFTS
-				places.append(Vector2(roundf(x), ledges[i + 1] + 1.0))
-				kinds.append(group[random.randi() % group.size()])
+				var kind := group[random.randi() % group.size()]
+				if not is_weak(x, 7.0):
+					places.append(Vector2(roundf(x), ledges[i + 1] + 1.0))
+					kinds.append(kind)
 				x += random.randf_range(4.0, 9.0)
 			at += wide + random.randf_range(10.0, 44.0) / look.density
 	var mesh := QuadMesh.new()
@@ -459,6 +464,13 @@ func plant(look: Dictionary) -> void:
 	grass.multimesh = many
 	grass.material.set_shader_parameter("wind", look.wind)
 	grass.material.set_shader_parameter("bloom", Vector3(look.bloom.r, look.bloom.g, look.bloom.b))
+
+# Whether a thing that reaches this far to both sides of x touches a part of a roof that can fall in.
+func is_weak(x: float, reach: float) -> bool:
+	for i in range(0, weak.size(), 3):
+		if x + reach > weak[i] and x - reach < weak[i] + weak[i + 1]:
+			return true
+	return false
 
 static func tint_of(list: PackedFloat32Array, i: int) -> Color:
 	return Color.hex((int(list[i + 10]) << 8) | clampi(roundi(list[i + 5] * 255.0), 0, 255))
@@ -519,8 +531,11 @@ func paint_lights(item: CanvasItem) -> void:
 			paint_light(item, area(i), 1.1, slash_light(i), 0.22)
 		elif WALLS.has_point(tile) and tile.y == WALLS.position.y and commands[i + 3] > 89.0:
 			var tint: Color = LOOKS[stage].window
-			for at in WINDOWS:
-				if at + 10.0 < commands[i + 2]:
+			# A wall beside a hole can start partway through the art.
+			var skip := fmod(tile.x - WALLS.position.x, WALLS_STEP + 2.0)
+			for window in WINDOWS:
+				var at := window - skip
+				if at > -4.0 and at + 10.0 < commands[i + 2]:
 					paint_light(item, Rect2(commands[i] + at - 24, commands[i + 1] + 41, 48, 56), 2.4, tint, 0.6)
 
 func paint_halos(item: CanvasItem) -> void:
@@ -577,6 +592,8 @@ func paint_crest(item: CanvasItem, ledge: Vector2, wide: float) -> void:
 	var tiles := int(wide / WALLS_STEP)
 	var at := ledge + Vector2((random.randi() % tiles + 0.5) * WALLS_STEP, 47.0 if stage == TEMPLE else 69.0)
 	var kind := random.randi() % 6
+	if is_weak(at.x, 14.0):
+		return
 	if kind < 2:
 		item.draw_texture_rect_region(DECALS, Rect2(at - Vector2(12, 12), Vector2(24, 24)), CRESTS[kind], CREST)
 	elif kind == 2:
