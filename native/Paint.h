@@ -232,35 +232,6 @@ inline void Run::army()
 inline void Run::arrowRain()
 {
     const float floor = plats[0].y;
-    for (const auto &q : lanes)
-    {
-        if (q.ttl <= 0)
-            continue;
-        const float age = rainLead + rainSpread - q.ttl, grow = low(1, age * 7), fade = low(1, q.ttl * 6);
-        const float ux = sine(q.tilt), uy = cosine(q.tilt), beat = .7f + .3f * sine(world * 26);
-        // Streaks of heat run down the lane ahead of its arrows.
-        for (int j = 0; j < 9; ++j)
-        {
-            const float run = float(int(world * 420 + j * 97) % 330), d = 330 - run, off = (j * 11 % 9 - 4) * 4.6f;
-            const float len = 30.f + j * 13 % 24;
-            sprite(White, q.x + off - ux * d - len / 2, floor - uy * d - .5f, len, 1, pi / 2 - q.tilt, j % 3 ? scarlet : amber,
-                   .5f * grow * fade);
-        }
-        // Where it will strike, on the floor and on the ledges.
-        for (int i = 0; i < np; ++i)
-        {
-            const float d = (floor - plats[i].y) / uy, half = (rainHalf + 5) * grow;
-            const float from = high(plats[i].x, q.x - ux * d - half),
-                        to = low(plats[i].x + plats[i].w, q.x - ux * d + half);
-            if (to - from < 4)
-                continue;
-            sprite(Glow, from - 10, plats[i].y - 11, to - from + 20, 22, 0, amber, beat * fade);
-            box(from, plats[i].y, to - from, 4, scarlet, fade);
-            box(from, plats[i].y, to - from, 1, ivory, beat * fade);
-            box(from, plats[i].y - 7 * grow, 2, 8 * grow, amber, fade);
-            box(to - 2, plats[i].y - 7 * grow, 2, 8 * grow, amber, fade);
-        }
-    }
     for (int i = 0; i < 240; ++i)
     {
         const auto &q = arrows[i];
@@ -295,10 +266,52 @@ inline void Run::arrowRain()
         {
             Tile fire = FlameArt;
             fire.x += (i + int(world * 13)) % 6 * flameStep;
-            const float tall = (19.f + i * 5 % 12) * left;
+            const float tall = (13.f + i * 5 % 9) * left;
             sprite(fire, q.x - 7, floor + 2 - tall, 14, tall, 0, 0xffffff, .95f, stormSheet);
             if (i % 4 == 1)
                 sprite(Glow, q.x - 20, floor - 26, 40, 40, 0, 0xff7a2a, .55f * left);
+        }
+    }
+    // The warnings lie over the fires of the wave before. They are gold, which nothing else in the red sky is.
+    for (const auto &q : lanes)
+    {
+        if (q.ttl <= 0)
+            continue;
+        const float age = rainLead + rainSpread - q.ttl, grow = low(1, age * 8), fade = low(1, q.ttl * 6);
+        const float ux = sine(q.tilt), uy = cosine(q.tilt), half = (rainHalf + 5) * grow;
+        // It flashes faster, and white, just before the first arrow lands.
+        const bool soon = age > rainLead - .3f;
+        const float beat = .75f + .25f * sine(world * (soon ? 50 : 22));
+        const int color = soon && beat > .75f ? ivory : amber;
+        // The path the arrows take, strongest near the floor.
+        for (int j = 0; j < 9; ++j)
+        {
+            const float len = 34, d = (j + .5f) * len;
+            sprite(White, q.x - ux * d - len / 2, floor - uy * d - half, len, half * 2, pi / 2 - q.tilt, amber,
+                   high(.07f, .42f - j * .09f) * beat * fade);
+        }
+        // Where it will strike, on the floor and on the ledges.
+        for (int i = 0; i < np; ++i)
+        {
+            const float up = plats[i].y, d = (floor - up) / uy, middle = q.x - ux * d;
+            const float from = high(plats[i].x, middle - half), to = low(plats[i].x + plats[i].w, middle + half);
+            if (to - from < 4)
+                continue;
+            sprite(Glow, from - 16, up - 22, to - from + 32, 44, 0, amber, beat * fade);
+            box(from - 1, up - 2, to - from + 2, 9, navy, fade);
+            box(from, up - 1, to - from, 7, color, fade);
+            box(from, up - 15 * grow, 3, 15 * grow, color, fade);
+            box(to - 3, up - 15 * grow, 3, 15 * grow, color, fade);
+            // Two chevrons point down at it.
+            for (int j = 0; j < 2 && to - from > 30; ++j)
+            {
+                const float b = up - 24 - j * 11 + 5 * sine(world * 14), a = middle - ux * (up - b);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    sprite(White, a + side * 5 - 9, b - 3.5f, 18, 7, -side * .7f, navy, fade);
+                    sprite(White, a + side * 5 - 8, b - 2, 16, 4, -side * .7f, color, fade);
+                }
+            }
         }
     }
 }

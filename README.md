@@ -40,7 +40,7 @@ The Oni King repeats four attacks, and fights faster below half health:
 - **Star volley**: two waves of stars, each aimed at where you are when he throws it.
 - **Upward slash**: closes in, drops his blade behind him, then cuts from the ground to above his head. Back away or dash behind him. It reaches the side ledges.
 - **Charge**: jump over it or dash through. He is stunned for 2 seconds afterwards and safe to touch, so this is the time to hit him.
-- **Arrow storm**: fire arrows fly up past the eclipse and rain down in waves, three at first and four below half health. Each wave marks its lanes on the ground first, and one of them is always where you stand, so keep moving. The ledges give no shelter, and arrows cannot be cut.
+- **Arrow storm**: fire arrows fly up past the eclipse and rain down in waves, three at first and four below half health. Gold lanes and arrows on the ground show where each wave will land, about a second ahead, and one of them is always where you stand, so keep moving. They flash white just before it lands. The ledges give no shelter, and arrows cannot be cut.
 
 At 30% health he rages. He roars, which pushes you back and lets nothing harm him, and adds a new attack:
 
@@ -54,7 +54,7 @@ Three enemies join the patrols, throwers and fliers:
 - **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
 - **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
 
-**Dusk Crows** fly in from the left and the right at random times in every stage, so no spot is safe for long. A flashing sign at the edge of the screen shows the side and the height. One slash kills a crow. Crouch under those at head height, and jump over the low ones. Later stages send them more often and more of them in pairs, one from each side. The Oni King's arena gets them one at a time.
+**Dusk Crows** fly in from the left and the right at random times in every stage but the last, so no spot is safe for long. A flashing sign at the edge of the screen shows the side and the height. One slash kills a crow. Crouch under those at head height, and jump over the low ones. Later stages send them more often and more of them in pairs, one from each side. The Oni King fights alone.
 
 ## Edit or build
 

@@ -125,14 +125,15 @@ enum Stage
     EmberKeep,
     EclipseShrine
 };
-// Waves of the arrow storm, the time between them, and how long all of it takes.
+// Waves of the arrow storm, the time between them, and how long all of it takes. A wave is marked only once the last
+// has landed, so there is never more than one set of warnings.
 inline int stormWaves(bool fast)
 {
     return fast ? 4 : 3;
 }
 inline float stormGap(bool fast)
 {
-    return fast ? .78f : .92f;
+    return fast ? 1.12f : 1.25f;
 }
 inline bool hovers(int kind)
 {
@@ -161,8 +162,8 @@ constexpr float roarTime = 1.2f;
 constexpr float cutLead = 1.35f, cutLock = .42f, cutTime = .85f, cutSpeed = 1050, waist = 29;
 // The arrow storm comes in waves. Each wave marks lanes, one of them at the ninja, and its first arrow
 // strikes rainLead later. rainHalf is how far arrows stray from the middle of their lane.
-constexpr float rainLead = .68f, rainSpread = .3f, rainSpeed = 640, rainHalf = 18, laneGap = 136, rainTilt = .24f;
-constexpr float emberTime = 1.7f;
+constexpr float rainLead = .9f, rainSpread = .22f, rainSpeed = 640, rainHalf = 18, laneGap = 136, rainTilt = .24f;
+constexpr float emberTime = 1.f;
 inline float stormTime(bool fast)
 {
     return (stormWaves(fast) - 1) * stormGap(fast) + rainLead + rainSpread;
@@ -178,7 +179,7 @@ constexpr float impactBlast = 40, wideBlast = 100;
 // Shots fly at head height, which is above the top of a crouching ninja.
 constexpr float headHeight = 34, sneakSpeed = 88;
 constexpr float flySpeed = 200;
-// Crows come from either side for as long as a stage lasts. A sign shows for at least crowWarning, and a crow stops
+// Crows come from either side for as long as a stage lasts, except at the shrine. A sign shows for at least crowWarning, and a crow stops
 // steering crowLock before it reaches the ninja. Head-high ones pass over a crouch, low ones have to be jumped or cut.
 constexpr float crowWarning = .85f, crowLock = .42f, crowHigh = 39, crowLow = 13;
 // How far ahead a crow looks for buildings, and the least distance it gives the ninja to see it coming.
@@ -944,12 +945,6 @@ struct Run
                 burst(q.x, q.y, 5, 0xff663f, 110);
                 q.ttl = 0;
             }
-        for (auto &q : crows)
-            if (q.live)
-            {
-                burst(q.x, q.y, 12, 0x8f86b5, 150);
-                q.live = false;
-            }
         for (auto &q : arrows)
             q.ttl = -emberTime;
         for (auto &q : lanes)
@@ -1198,22 +1193,21 @@ struct Run
     }
     void flyCrows()
     {
-        // None set out while the sky is dark for one of the Oni King's great attacks.
-        if (gloom <= 0)
-            flock -= dt;
+        // The Oni King fights alone.
+        if (stage == EclipseShrine)
+            return;
+        flock -= dt;
         if (flock <= 0)
         {
-            const bool shrine = stage == EclipseShrine;
             const int dir = random() < .5f ? 1 : -1;
             const float height = random() < .5f ? crowHigh : crowLow;
             sendCrow(dir, height, crowWarning);
             // Sometimes one follows from the other side, at the same height so that a single move can beat both.
-            const bool pair = !shrine && random() < .2f + tier() * .08f;
+            const bool pair = random() < .2f + tier() * .08f;
             if (pair)
                 sendCrow(-dir, height, crowWarning + .3f);
             sound(Warning);
-            flock = shrine ? 6 + random() * 6
-                           : 2.2f - tier() * .2f + random() * (4 - tier() * .5f) + (pair ? .8f : 0.f);
+            flock = 2.2f - tier() * .2f + random() * (4 - tier() * .5f) + (pair ? .8f : 0.f);
         }
         for (auto &c : crows)
         {
