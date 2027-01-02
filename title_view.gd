@@ -53,6 +53,7 @@ const TIPS: Array[String] = [
 	"One hit is fatal. Lanterns mark checkpoints.", "Crouch under throwing stars and rockets.",
 	"Cut stars. A cut rocket explodes wide.", "Crows come from both sides. Watch the edges.",
 	"Be in the air when the Oni King lands.", "Jump over his waist-high cut, or crouch.",
+	"Push into a wall to climb, then jump off it.", "Go from wall to wall. Stay clear of thorns.",
 ]
 
 var showing := false

@@ -123,6 +123,8 @@ enum Cue
     Collapse,
     Snip,
     Ignite,
+    Scrape,
+    Kick,
     Count
 };
 enum Kind
@@ -214,6 +216,15 @@ constexpr float landTime = .13f;
 constexpr int scarfPoints = 13;
 constexpr float flipTime = .6f;
 constexpr int flipTurns = 2;
+// Walls. The sides of every building, and of the towers below, are solid. In the air the ninja grips one that he moves
+// into: he runs up it for climbTime, and then slides down with his blade in it. Jump kicks him off to the other side.
+// A wall pays only once: until he grips another wall or stands, he cannot run up it again, and each kick is weaker.
+constexpr float bodyHalf = 10, bodyTall = 40, climbSpeed = 240, climbTime = .2f, slideSpeed = 64, slipSpeed = 260;
+constexpr float kickSpeed = 240, kickLift = 390, kickLoss = 95, kickLock = .15f, wallGrace = .1f;
+// How far below the top of a wall his hands still reach it, and pull him up.
+constexpr float vaultReach = 14;
+// How high above his feet his blade enters the wall while he slides.
+constexpr float bladeHeight = 44;
 struct Strip
 {
     int gap, y, width, enemy, extra = 0;
@@ -223,33 +234,48 @@ struct Strip
 // Extra 1 = spikes, 2 = checkpoint, 3 = floating ledge, 4 = spikes + flier,
 // 5 = stone stairs from the previous height to y, 6 = pond pedestal. Stairs are joined with gap 0.
 inline constexpr Strip City[] = {
-    {0, 268, 380, 1},     {85, 224, 190, 3},     {89, 270, 165, 1},     {92, 211, 125, 6, 3},
+    {0, 268, 380, 1},     {85, 224, 190, 3},     {89, 270, 190, 1},     {92, 211, 125, 6, 3},
     {102, 173, 215, 7},   {123, 235, 250, 2, 1}, {105, 284, 195, 5},    {131, 230, 170, 0, 2},
-    {86, 176, 155, 2},    {128, 239, 130, 6, 3}, {105, 281, 270, 7, 1}, {140, 214, 160, 3},
-    {112, 262, 230, 1},   {126, 196, 130, 2, 3}, {118, 248, 215, 5},    {122, 186, 165, 6},
-    {108, 244, 180, 0, 2}, {130, 202, 155, 2},   {136, 168, 130, 3, 3}, {126, 247, 205, 5},
-    {104, 201, 180, 2},   {128, 264, 260, 7, 1}, {116, 204, 150, 3},    {120, 250, 220, 1},
+    {86, 176, 180, 2},    {128, 239, 130, 6, 3},
+    // The first shaft.
+    {104, 250, 340, 0},   {0, 20, 300, 0, 2},    {96, 104, 220, 1},     {104, 186, 190, 3},
+    {105, 281, 270, 7, 1}, {140, 214, 185, 3},
+    {112, 262, 230, 1},   {126, 196, 130, 2, 3}, {118, 248, 215, 5},    {122, 186, 185, 6},
+    {108, 244, 180, 0, 2}, {130, 202, 180, 2},   {136, 168, 130, 3, 3}, {126, 247, 205, 5},
+    {104, 201, 180, 2},
+    // Two shafts, one above the other.
+    {104, 258, 340, 0},   {0, 36, 350, 0},       {0, -190, 340, 0, 2},
+    {110, -96, 230, 3},   {110, 8, 220, 5},      {112, 120, 200, 2},
+    {128, 264, 260, 7, 1}, {116, 204, 175, 3},   {120, 250, 220, 1},
     {112, 190, 130, 6, 3}, {140, 264, 360, 1}};
 inline constexpr Strip Temple[] = {
     {0, 250, 420, 1},     {0, 274, 48, 0, 5},   {0, 274, 372, 2},     {104, 240, 72, 0, 6},
     {96, 214, 72, 0, 6},  {104, 246, 340, 5},   {0, 198, 96, 0, 5},   {0, 198, 250, 2},
     {118, 158, 84, 6, 3}, {104, 124, 84, 3, 3}, {128, 186, 264, 7},   {0, 234, 96, 0, 5},
-    {0, 234, 250, 0, 2},  {110, 262, 72, 0, 6}, {100, 226, 72, 3, 6}, {108, 256, 320, 1, 1},
-    {0, 208, 96, 0, 5},   {0, 208, 210, 5},     {120, 168, 84, 6, 3}, {112, 200, 84, 0, 3},
+    {0, 234, 250, 0, 2},
+    // The first shaft.
+    {100, 246, 320, 0},   {0, 10, 300, 1},      {104, 100, 220, 2},   {100, 216, 170, 0},
+    {110, 262, 72, 0, 6}, {100, 226, 72, 3, 6}, {108, 256, 320, 1, 1},
+    {0, 208, 96, 0, 5},   {0, 208, 210, 5},
+    // The high shaft.
+    {110, 250, 330, 0},   {0, -130, 330, 0, 2}, {108, -36, 240, 7},   {108, 64, 200, 1},
+    {120, 168, 84, 6, 3}, {112, 200, 84, 0, 3},
     {116, 286, 220, 7},   {0, 262, 48, 0, 5},   {0, 262, 470, 1}};
-inline constexpr Strip Falls[] = {{0, 261, 218, 1},      {113, 188, 109, 3, 3}, {151, 247, 191, 2, 1},
-                                  {134, 166, 107, 7},    {149, 216, 84, 6, 3},  {128, 278, 132, 5},
-                                  {113, 198, 92, 1, 3},  {275, 161, 120, 0, 2}, {152, 242, 196, 2, 4},
-                                  {165, 192, 87, 1, 3},  {182, 253, 110, 2},    {129, 169, 94, 6, 3},
-                                  {153, 218, 195, 7, 1}, {125, 275, 116, 2},    {162, 207, 90, 3, 3},
-                                  {285, 168, 105, 1},    {126, 255, 194, 5, 4}, {142, 191, 260, 1}};
+inline constexpr Strip Falls[] = {
+    {0, 261, 218, 1}, {113, 188, 109, 3, 3}, {151, 247, 191, 2, 1}, {134, 166, 107, 7}, {149, 216, 96, 6, 3},
+    {128, 278, 132, 5}, {113, 198, 104, 1, 3}, {275, 161, 120, 0, 2}, {152, 242, 196, 2, 4},
+    {165, 192, 98, 1, 3}, {140, 250, 290, 0}, {0, -40, 240, 0, 2}, {115, 56, 140, 2}, {140, 150, 110, 3, 3},
+    {165, 253, 110, 2}, {129, 169, 94, 6, 3}, {153, 218, 195, 7, 1}, {125, 275, 116, 2}, {162, 207, 100, 3, 3},
+    {145, 256, 296, 0}, {0, 30, 290, 0}, {0, -200, 240, 0, 2}, {125, -96, 140, 7}, {145, 14, 110, 1, 3},
+    {285, 168, 105, 1}, {126, 255, 194, 5, 4}, {142, 191, 260, 1}};
 inline constexpr Strip Keep[] = {
-    {0, 266, 205, 1},      {148, 182, 93, 2},    {178, 233, 82, 6, 3},  {133, 159, 94, 7},
-    {168, 250, 195, 5, 4}, {168, 199, 76, 1, 3}, {325, 269, 116, 2},    {147, 177, 89, 3, 3},
-    {158, 221, 122, 0, 2}, {178, 160, 91, 2},    {239, 254, 182, 7, 4}, {169, 174, 76, 3, 3},
-    {186, 232, 92, 2},     {161, 166, 75, 1, 3}, {162, 278, 195, 2, 4}, {186, 193, 98, 0, 2},
-    {290, 151, 87, 2, 3},  {317, 235, 79, 6, 3}, {147, 151, 88, 7},     {199, 264, 191, 2, 4},
-    {224, 172, 78, 3, 3},  {324, 227, 260, 5}};
+    {0, 266, 205, 1}, {148, 182, 93, 2}, {178, 233, 92, 6, 3}, {133, 159, 94, 7}, {168, 250, 195, 5, 4},
+    {168, 199, 88, 1, 3}, {325, 269, 116, 2}, {147, 177, 89, 3, 3}, {158, 221, 122, 0, 2}, {178, 160, 91, 2},
+    {160, 250, 300, 0}, {0, -50, 250, 0, 2}, {150, 48, 150, 1}, {165, 142, 96, 3, 3}, {210, 254, 182, 7, 4},
+    {169, 174, 88, 3, 3}, {186, 232, 92, 2}, {161, 166, 88, 1, 3}, {162, 278, 195, 2, 4}, {186, 193, 98, 0, 2},
+    {290, 151, 87, 2, 3}, {317, 235, 90, 6, 3}, {147, 151, 88, 7}, {170, 262, 312, 0}, {0, -190, 280, 0, 2},
+    {165, -88, 150, 2}, {170, 8, 96, 1, 3}, {170, 112, 160, 5}, {199, 264, 191, 2, 4}, {224, 172, 90, 3, 3},
+    {324, 227, 260, 5}};
 inline constexpr const char *names[] = {"MOONLIT ROOFS", "MOON GATE TEMPLE", "JADE FALLS", "EMBER KEEP",
                                         "ECLIPSE SHRINE"};
 // The hidden dev menu: three switches, then one row for each stage.
@@ -289,6 +315,9 @@ struct Platform
     float x, y, w;
     int type;
     float origin = 0, timer = 0;
+    // Towers have type 7. They end at bottom, and stand on strip base. See Climb.h.
+    float bottom = 1000;
+    int base = -1;
     // Walkable height at px. Stairs climb from origin to y, everything else is level.
     float top(float px) const
     {
@@ -352,6 +381,7 @@ struct Quad
     int tx, ty, tw, th, color, sheet;
 };
 struct Reel;
+constexpr int maxPlats = 64, maxEnemies = 72, maxGems = 200;
 struct Run
 {
     Mode mode = Title, prev = Title;
@@ -361,15 +391,15 @@ struct Run
     int stage = 0, choice = 0, sounds = 0, held = 0, pressed = 0, queued = 0;
     bool muted = false, fullscreen = false;
     float mx = 320, my = 180, lastMx = -1, lastMy = -1, acc = 0, time = 0, world = 0, elapsed = 0;
-    Platform plats[32];
-    Enemy enemies[48];
+    Platform plats[maxPlats]; // np strips, and then nt towers
+    Enemy enemies[maxEnemies];
     Shot shots[100]{};
     Blast blasts[12]{};
     Crow crows[4]{};
     float flock = 0; // until the next crow
     Mote sparks[180]{};
-    Jewel gems[90];
-    int np = 0, ne = 0, ng = 0, shotId = 0, blastId = 0, sparkId = 0, seed = 123;
+    Jewel gems[maxGems];
+    int np = 0, nt = 0, ne = 0, ng = 0, shotId = 0, blastId = 0, sparkId = 0, seed = 123;
     int score = 0, stash = 0, deaths = 0, kills = 0, save = 0, saveKills = 0, saveStash = 0,
         saveScore = 0;
     float x = 0, y = 0, vx = 0, vy = 0, cam = 0, end = 0, aim = 0, swingAim = 0;
@@ -403,7 +433,7 @@ struct Run
     {
         int frame, side;
         float spin;
-        bool armed;
+        bool armed, stuck; // stuck: his blade is in the wall he slides down
     };
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
@@ -419,6 +449,14 @@ struct Run
     // The camera's speed, the camera's rise when the ninja jumps high, and how fast that changes.
     float camSpeed = 0, lift = 0, liftSpeed = 0, jolt = 0;
     // Burn marks and cracks left by the fight.
+    // Walls (Climb.h). wallSide is the side of a wall that he touches, and grip whether he holds on to it. climb is the
+    // time left that he can run up it, wallKey tells it from others, and kicks counts his kicks off it. After a kick he
+    // cannot steer for kickTime. hold is how long he can still kick off the wall at holdSide after letting go.
+    int wallSide = 0, wallKey = 0, kicks = 0, kickDir = 1, holdSide = 0;
+    bool grip = false, leapt = false;
+    float climb = 0, kickTime = 0, hold = 0, wallTime = 0, scrape = 0;
+    // The height he last stood or held on at, and how far the camera has settled on the shaft around shaftX.
+    float perch = 0, perchSpeed = 0, perchGoal = 0, steady = 0, shaftX = 0;
     Mark marks[16]{};
     int markId = 0;
     // The living stages: lightning (Lightning.h), roofs that collapse (Crumble.h) and lanterns (Lanterns.h).
@@ -476,7 +514,7 @@ struct Run
         }
         stage = num;
         mode = Running;
-        np = ne = ng = 0;
+        np = ne = ng = nt = 0;
         world = cam = acc = camSpeed = lift = liftSpeed = jolt = 0;
         for (auto &q : marks)
             q.size = 0;
@@ -525,6 +563,7 @@ struct Run
                                float(v.extra == 5 ? seq[i - 1].y : v.y)};
                 if (i >= save)
                 {
+                    stockShaft(i);
                     if (v.enemy)
                         enemy(v.enemy, i, i == 0 ? .79f : i == n - 1 ? .37f : .68f);
                     if (v.extra == 4)
@@ -547,6 +586,7 @@ struct Run
                 end += v.width;
             }
         }
+        setTowers();
         setSky();
         setCrumble();
         setLanterns();
@@ -556,6 +596,10 @@ struct Run
         floorId = safeFloor = save;
         level = y;
         cam = bound(x - 185, 0, end - 640);
+        wallSide = wallKey = kicks = 0;
+        grip = leapt = false;
+        climb = kickTime = hold = scrape = steady = 0;
+        look(true);
         air = face = 1;
         airDash = true;
         crouch = false;
@@ -813,10 +857,10 @@ struct Run
     }
     bool solid(float a, float b) const
     {
-        for (int i = 0; i < np; ++i)
+        for (int i = 0; i < np + nt; ++i)
         {
             const auto &q = plats[i];
-            if (a > q.x && a < q.x + q.w && b > q.top(a) && (q.type != 3 || b < q.y + 35) && !fallen(i, a))
+            if (a > q.x && a < q.x + q.w && b > q.top(a) && b < q.bottom && (q.type != 3 || b < q.y + 35) && !fallen(i, a))
                 return true;
         }
         return false;
@@ -877,7 +921,7 @@ struct Run
                 b.clock = 2.5f - tier() * .2f;
             return;
         }
-        if (mag(dx) > 320)
+        if (mag(dx) > 320 || mag(b.y - y) > 240)
             b.clock = high(charge + .2f, b.clock);
         // The aim locks for the last part of the charge, which is the player's chance to move.
         if (b.clock > .42f)
@@ -885,7 +929,9 @@ struct Run
         if (b.clock > charge)
         {
             b.x = bound(b.x + bound(x + sign(dx) * 115 - b.x, -1, 1) * 55 * dt, q.x - 140, q.x + q.w + 140);
-            b.base = low(b.base + bound(y - 70 - b.base, -36, 36) * dt, q.y - 50);
+            leash(b);
+            if (mag(b.y - y) < 240)
+                b.base = low(b.base + bound(y - 70 - b.base, -36, 36) * dt, q.y - 50);
             if (b.clock - dt <= charge)
                 sound(Warning);
         }
@@ -917,7 +963,7 @@ struct Run
             return;
         }
         b.dir = sign(-dx);
-        if (mag(dx) > 270)
+        if (mag(dx) > 270 || mag(b.y - y) > 200)
             b.clock = high(.5f, b.clock);
         if (b.clock > 0)
             return;
@@ -926,7 +972,7 @@ struct Run
         for (int k = 0; k < 2; ++k)
         {
             int to = k ? b.platform : floorId;
-            if (to < 0 || (!k && (plats[to].type == 2 || plats[to].timer > 0)))
+            if (to < 0 || (!k && (plats[to].type == 2 || plats[to].type == 7 || plats[to].timer > 0)))
                 continue;
             const auto &q = plats[to];
             float a = q.x + (q.type == 1 || q.type == 4 ? 95 : 16);
@@ -1296,7 +1342,7 @@ struct Run
     float clearance(float a, int dir) const
     {
         float top = 1000;
-        for (int i = 0; i < np; ++i)
+        for (int i = 0; i < np + nt; ++i)
         {
             const auto &q = plats[i];
             if (q.type != 3 && a + high(0, dir * crowSight) > q.x && a - high(0, -dir * crowSight) < q.x + q.w)
@@ -1309,6 +1355,9 @@ struct Run
         // The Oni King fights alone.
         if (stage == EclipseShrine)
             return;
+        // None come into a shaft, where there is no room to dodge them.
+        if (shaft() >= 0)
+            flock = high(flock, 1.2f);
         flock -= dt;
         if (flock <= 0)
         {
@@ -1345,7 +1394,8 @@ struct Run
             const float roof = clearance(c.x, c.dir);
             const bool climb = roof < low(goal, c.y);
             goal = low(goal, roof);
-            const float limit = climb || daze > 0 ? 520.f : 170.f;
+            // It soars up the sides of high buildings.
+            const float limit = climb || daze > 0 ? high(520, (c.y - roof) * 7) : 170.f;
             c.vy += (bound((goal - c.y) * 7, -limit, limit) - c.vy) * dt * 16;
             c.x += c.dir * speed * dt;
             c.y += c.vy * dt;
@@ -1466,9 +1516,9 @@ struct Run
             else if (b.kind == Thrower)
             {
                 b.dir = sign(-dx);
-                if (mag(dx) > 350)
+                if (mag(dx) > 350 || mag(dy) > 240)
                     b.clock = high(.5f, b.clock);
-                if (b.clock <= 0 && mag(dx) < 350)
+                if (b.clock <= 0 && mag(dx) < 350 && mag(dy) <= 240)
                 {
                     float t = angle(-dy, -dx);
                     fire(b.x, b.y - headHeight, t, 147 + tier() * 26);
@@ -1481,9 +1531,10 @@ struct Run
             else
             {
                 b.y = b.base + sine(world * 4 + i) * 19;
-                if (mag(dx) < 210)
+                if (mag(dx) < 210 && mag(dy) < 220)
                 {
                     b.x -= sign(dx) * dt * (58 + tier() * 12);
+                    leash(b);
                     b.base += bound(y - 6 - b.base, -62, 62) * dt;
                 }
             }
@@ -1582,8 +1633,12 @@ struct Run
             coy = .09f;
         if (fly)
             airDash = true;
+        kickTime -= dt;
+        hold -= dt;
         if (dash <= 0)
         {
+            if (buffer > 0 && hold > 0 && coy <= 0 && !fly)
+                kickOff();
             if (buffer > 0 && (coy > 0 || air))
             {
                 if (coy <= 0)
@@ -1603,7 +1658,9 @@ struct Run
                 dashBuffer = 0;
                 dash = .135f;
                 cool = .68f;
-                dashDir = direction ? direction : face;
+                // Off a wall he can only dash away from it.
+                dashDir = grip ? -wallSide : direction ? direction : face;
+                grip = false;
                 airDash = false;
                 vy = 0;
                 iframe = high(iframe, .18f);
@@ -1621,12 +1678,22 @@ struct Run
                 swings++;
                 sound(Swipe);
             }
-            if (direction)
+            if (kickTime > 0)
+                vx = kickDir * kickSpeed;
+            else if (direction)
                 vx = direction * (crouch ? sneakSpeed : 214.f);
+            else if (leapt && !grip)
+                vx *= .998f; // A kick carries him across by itself.
             else
                 vx *= floorId >= 0 ? .38f : .77f;
-            if (!(keys & Jump) && vy < -165)
+            if (!(keys & Jump) && vy < -165 && !(grip && climb > 0))
                 vy = -165;
+        }
+        const bool clinging = clings(direction);
+        if (!clinging)
+        {
+            grip = false;
+            wallTime = scrape = 0;
         }
         const float last = y, lastX = x;
         const int lastFloor = floorId;
@@ -1640,15 +1707,18 @@ struct Run
             x += vx * dt;
             if (fly)
                 vy = (int((keys & Down) != 0) - int((keys & (Jump | Up)) != 0)) * flySpeed;
+            else if (clinging)
+                holdWall(keys);
             else
                 vy = low(575, vy + dt * 1050);
             y += vy * dt;
         }
         x = bound(x, 12, end - 12);
+        meetWalls(lastX, last, direction);
         if (fly)
             y = bound(y, -40, 350);
         floorId = -1;
-        for (int i = 0; i < np; ++i)
+        for (int i = 0; i < np + nt; ++i)
         {
             auto q = plats[i];
             if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6 || fallen(i, x))
@@ -1657,7 +1727,10 @@ struct Run
             const float top = q.top(x), before = q.top(lastX);
             const bool descending = lastFloor >= 0 && vy >= 0 && (q.type == 5 || plats[lastFloor].type == 5) &&
                                     y < top && top - y < 6;
-            const float reach = lastFloor >= 0 && plats[lastFloor].type == 5 ? 4.f : 0.f;
+            // The same goes for one who flies in low over stairs that lead onto it.
+            const bool overStairs = (i > 0 && i < np && plats[i - 1].type == 5 && lastX <= q.x && q.x - plats[i - 1].x - plats[i - 1].w < 1) ||
+                                    (i + 1 < np && plats[i + 1].type == 5 && lastX >= q.x + q.w && plats[i + 1].x - q.x - q.w < 1);
+            const float reach = overStairs || (lastFloor >= 0 && plats[lastFloor].type == 5) ? 4.f : 0.f;
             if (!descending && (last > before + reach || y < top || (vy < 0 && q.type != 5)))
                 continue;
             // Where stairs meet a terrace both are in reach. Stand on the higher one.
@@ -1677,6 +1750,9 @@ struct Run
             vy = 0;
             air = 1;
             airDash = true;
+            grip = leapt = false;
+            wallKey = kicks = 0;
+            kickTime = hold = 0;
             if (q.type == 2 && i > save)
             {
                 save = i;
@@ -1706,12 +1782,11 @@ struct Run
         }
         else if (y > 404)
             fail();
-        follow(lift, liftSpeed, high(0, 86 - y) * .84f, 28);
+        if (mode == Running)
+            prick();
+        look();
         if (stage != EclipseShrine)
         {
-            float goal = bound(x - 202, 0, end - 640);
-            follow(cam, camSpeed, goal, 18);
-            cam = bound(cam, 0, end - 640);
             for (int i = 0; i < ng; ++i)
             {
                 auto &j = gems[i];
@@ -1907,6 +1982,19 @@ struct Run
     void footholds(const Enemy &b, float &a, float &z) const;
     void uproot(int plat, float middle, float &a, float &b, float &lean) const;
     template <class Draw> void stretches(int plat, float from, float to, Draw draw) const;
+    void setTowers();
+    void stockShaft(int i);
+    void leash(Enemy &b) const;
+    int shaft() const;
+    template <class Face> void walls(Face face) const;
+    void meetWalls(float lastX, float lastY, int direction);
+    bool clings(int direction) const;
+    void holdWall(int keys);
+    void kickOff();
+    float shaftFace(int strip, int side) const;
+    void prick();
+    void look(bool jump = false);
+    void towerArt(float offset);
     void setLanterns();
     void swingLanterns();
     void lanternsBack(float offset);

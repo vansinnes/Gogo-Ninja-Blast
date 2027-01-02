@@ -8,6 +8,7 @@
 #include "Lightning.h"
 #include "Crumble.h"
 #include "Lanterns.h"
+#include "Climb.h"
 namespace blast
 {
 constexpr int ivory = 0xfffee9, cyan = 0x75faff, amber = 0xffcf4d, scarlet = 0xff354b, navy = 0x060921;
@@ -81,9 +82,12 @@ inline constexpr Prop templeProps[] = {
     {2, 52, temple::Maple, .75f},    {2, 20, temple::Stone, .42f},   {2, 300, temple::Stone, .42f},
     {5, 44, temple::Gallery, .75f},  {7, 22, temple::Fox, .42f},     {7, 92, temple::Ema, .5f},
     {7, 184, temple::Stone, .42f},   {10, 16, temple::Maple, .7f},   {12, 92, temple::Bell, .56f},
-    {15, 110, temple::Maple, .6f},   {17, 20, temple::Fox, .42f},    {17, 88, temple::Torii, .4f},
-    {20, 24, temple::House, .7f},    {20, 118, temple::Ema, .5f},    {22, 20, temple::Stone, .42f},
-    {22, 96, temple::Maple, .5f},    {22, 193, temple::Hall, .75f}};
+    {19, 110, temple::Maple, .6f},   {21, 20, temple::Fox, .42f},    {21, 88, temple::Torii, .4f},
+    {28, 24, temple::House, .7f},    {28, 118, temple::Ema, .5f},    {30, 20, temple::Stone, .42f},
+    {30, 96, temple::Maple, .5f},    {30, 193, temple::Hall, .75f},
+    {13, 30, temple::Stone, .42f},   {14, 60, temple::Maple, .6f},   {14, 224, temple::Stone, .42f},
+    {15, 66, temple::House, .7f},    {16, 60, temple::Fox, .42f},    {22, 36, temple::Fox, .42f},
+    {23, 120, temple::Bell, .56f},   {24, 30, temple::Maple, .7f},   {25, 70, temple::Ema, .5f}};
 inline void Run::templeBack()
 {
     const Tile sky = temple::Sky;
@@ -143,7 +147,7 @@ inline void Run::masonry(float a, float b, float w, float h, float offset)
     const int left = int(a + offset), top = int(b), right = left + int(w), bottom = top + int(h);
     for (int yy = top; yy < bottom;)
     {
-        const int v = yy % 120, dh = int(low(120 - v, bottom - yy));
+        const int v = (yy % 120 + 120) % 120, dh = int(low(120 - v, bottom - yy));
         for (int xx = left; xx < right;)
         {
             const int u = xx % 192, dw = int(low(192 - u, right - xx));
@@ -195,13 +199,23 @@ inline void Run::templeGround(const Platform &q, int i, float offset)
         const float inset = q.type == 6 ? 5.f : 0.f;
         stretches(i, inset, q.w - inset, [&](float from, float to) {
             masonry(a + from, b + 14, to - from, 366 - b, offset);
-            shade(a + from, b + 14, to - from);
+            // High walls darken only near the water.
+            shade(a + from, high(b + 14, 150), to - from);
         });
         if (i && plats[i - 1].type != 5)
             box(a + inset - 1, b + 14, 2, 366 - b, navy);
         if (i + 1 < np && plats[i + 1].type != 5)
             box(a + q.w - inset - 1, b + 14, 2, 366 - b, navy);
         stretches(i, 0, q.w, [&](float from, float to) { coping(a + from, b, to - from); });
+        // High walls have lit niches, cut from the art of the towers.
+        for (float y = b + 128; y < 300 && q.w > 150; y += 124)
+            for (float j = 58 + float(int(y - b) / 124 % 2 * 70); j < q.w - 30; j += 140)
+                if (y > -40 - viewDrop() && y < 400 - viewDrop() && !fallen(i, q.x + j))
+                {
+                    const Tile niche{climbing::Wall.x + 42, climbing::Wall.y + climbing::stageStep + 20, 44, 62};
+                    sprite(niche, a + j - 11, y - 18, 22, 31, 0, 0xffffff, 1, climbing::sheet);
+                    sprite(Glow, a + j - 30, y - 30, 60, 60, 0, 0xff8a3a, .5f + .05f * sine(world * 5 + j));
+                }
         if (q.type != 6)
             for (float j = 60; j < q.w - 40; j += 148)
                 if (!fallen(i, q.x + j) && !fallen(i, q.x + j + 26))
@@ -494,7 +508,10 @@ inline Run::Look Run::pose() const
 {
     const bool cutting = slash > 0, returning = !cutting && sheathed < 1, flipping = flip > 0;
     const bool moving = mag(vx) > 20;
-    const int side = cutting ? slashDir : flipping ? flipDir : face;
+    // For a moment after a kick he still stretches away from the wall.
+    const bool onWall = grip && floorId < 0, kicking = leapt && !onWall && floorId < 0 && kickTime > -.05f;
+    const bool stuck = onWall && !cutting && vy > 20;
+    const int side = cutting ? slashDir : flipping ? flipDir : onWall ? wallSide : kicking ? kickDir : face;
     const float spent = slashTime - slash;
 
     // Pick the frame. Those without the sword arm come in the same order.
@@ -511,6 +528,14 @@ inline Run::Look Run::pose() const
         else
             use(hero::Crouch, hero::CrouchCut, int(world * 4) % 4);
     }
+    else if (onWall && side != wallSide)
+        use(hero::Kick, hero::KickCut, 0); // He cuts at what is behind him, with a foot on the wall.
+    else if (onWall && vy > 20)
+        use(hero::Slide, hero::SlideCut, int(wallTime * 9) % 4);
+    else if (onWall)
+        use(hero::Climb, hero::ClimbCut, int(wallTime * 30) % 8);
+    else if (kicking && side == kickDir)
+        use(hero::Kick, hero::KickCut, kickTime > kickLock * .5f ? 0 : 1);
     else if (floorId < 0)
         use(hero::Air, hero::AirCut, vy < -230 ? 0 : vy < -60 ? 1 : vy < 90 ? 2 : vy < 330 ? 3 : 4);
     else if (moving)
@@ -537,15 +562,15 @@ inline Run::Look Run::pose() const
     }
     else if (dash > 0 && !cutting && !returning)
         frame = hero::Dash + int(world * 20) % 2;
-    const bool armed = cutting || (returning && !flipping && dash <= 0);
-    return {armed ? bare : frame, side, spin, armed};
+    const bool armed = cutting || stuck || (returning && !flipping && dash <= 0);
+    return {armed ? bare : frame, side, spin, armed, stuck};
 }
 // The ninja with his scarf, sword and scabbard. px and py are the point between his feet.
 // Everything is placed as if he faced right, in art pixels from that point, and mirrored at the end.
 inline void Run::ninja(float px, float py)
 {
     const auto blend = [](float from, float to, float t) { return from + (to - from) * bound(t, 0, 1); };
-    const auto [frame, side, spin, armed] = pose();
+    const auto [frame, side, spin, armed, stuck] = pose();
     const bool cutting = slash > 0, flipping = flip > 0;
     const float spent = slashTime - slash;
     const auto &at = hero::joints[frame];
@@ -580,7 +605,17 @@ inline void Run::ninja(float px, float py)
     constexpr float hold = 9, armLong = hero::upperArm + hero::foreArm - 2.f, degree = pi / 180;
     float handX = at.backX - alongX * hold, handY = at.backY - alongY * hold, theta = at.sling;
     bool inFront = false;
-    if (armed)
+    Tile blade = hero::Katana;
+    if (stuck)
+    {
+        // It trembles as it cuts through the wall, which hides the rest of it.
+        theta = -.62f + .025f * sine(world * 95);
+        handX = at.shoulderX + 5;
+        handY = at.shoulderY - 20;
+        blade.w = hero::grip + 4 + int((bodyHalf * 2 + 2 - handX) / cosine(theta) - hold);
+        inFront = true;
+    }
+    else if (armed)
     {
         // The pull goes up and back. Then the blade turns one way only: behind him, overhead and down
         // through the aim. The cut ends about parallel to the scabbard, so the return is one short move.
@@ -633,7 +668,7 @@ inline void Run::ninja(float px, float py)
         }
     }
     const auto sword = [&] {
-        part(hero::Katana, handX + cosine(theta) * hold, handY + sine(theta) * hold, hero::grip + 4, 12, theta);
+        part(blade, handX + cosine(theta) * hold, handY + sine(theta) * hold, hero::grip + 4, 12, theta);
     };
     if (armed && !inFront)
         sword();
@@ -663,6 +698,8 @@ inline void Run::ninja(float px, float py)
                    angle(sine(swingAim), cosine(swingAim) * side), 0xffffff, i < 4 ? 1.f : 1.4f - .2f * i, hero::sheet);
     }
 }
+// The row with the windows in the wall art. stage_view.gd lights it.
+constexpr int windowRow = 46;
 inline void Run::scene()
 {
     float offset = rounded(cam + shake * sine(world * 196));
@@ -762,10 +799,16 @@ inline void Run::scene()
                 sprite(part, a + left, b);
                 if (q.type != 3 && b + part.h < 360)
                 {
-                    part.y += 114;
+                    // Rows of bare wall, and now and then one with lit windows. Only those on the screen are drawn.
                     part.h = 46;
-                    for (float yy = b + 160; yy < 360; yy += 46)
-                        sprite(part, a + left, yy);
+                    int row = 0;
+                    for (float yy = b + 160; yy < 368 - viewDrop(); yy += 46, ++row)
+                    {
+                        const bool lit = row % 2 && (row / 2 * 5 + int(j) / 96 * 3 + i) % 4 < 2 && from <= j && to >= j + 96;
+                        part.y = tile.y + (lit ? windowRow : 114);
+                        if (yy > -54 - viewDrop())
+                            sprite(part, a + left, yy);
+                    }
                 }
             }
         });
@@ -785,6 +828,7 @@ inline void Run::scene()
         if (q.type == 4 || q.type == 1)
             sprite(Spikes, a + 16, b - 20);
     }
+    towerArt(offset);
     crumbleBack(offset);
     lanternsBack(offset);
     actorQuad = count;

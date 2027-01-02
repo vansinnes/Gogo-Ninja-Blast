@@ -16,18 +16,18 @@ struct LanternPost
 // The lantern hangs lanternArm to the side of the foot. Two posts back to back make a pair.
 inline constexpr LanternPost lanternPosts[] = {
     {Roofs, 0, 207, 1, 10},      {Roofs, 5, 133, 1, 10},     {Roofs, 6, 77, 1, 6},
-    {Roofs, 10, 167, 1, 10},     {Roofs, 20, 85, 1, 10},     {Roofs, 21, 170, -1, 10},
-    {Roofs, 21, 170, 1, 10},    {Roofs, 25, 87, 1, 10},
+    {Roofs, 14, 167, 1, 10},     {Roofs, 24, 85, 1, 10},     {Roofs, 31, 170, -1, 10},
+    {Roofs, 31, 170, 1, 10},    {Roofs, 35, 87, 1, 10},
     // The terraces are full of buildings and trees, so here they stand between those.
     {MoonGate, 4, 15, 1, 10},    {MoonGate, 5, 307, 1, 6},  {MoonGate, 10, 250, 1, 16},
-    {MoonGate, 14, 36, -1, 8},   {MoonGate, 14, 36, 1, 8},   {MoonGate, 19, 18, 1, 10},
-    {MoonGate, 22, 14, -1, 16},
+    {MoonGate, 18, 36, -1, 8},   {MoonGate, 18, 36, 1, 8},   {MoonGate, 27, 18, 1, 10},
+    {MoonGate, 30, 14, -1, 16},
     {JadeFalls, 0, 115, 1, 10},  {JadeFalls, 2, 167, -1, 10}, {JadeFalls, 5, 14, 1, 6},
-    {JadeFalls, 10, 38, 1, 10},  {JadeFalls, 12, 143, -1, 10}, {JadeFalls, 15, 35, 1, 10},
-    {JadeFalls, 16, 171, -1, 6}, {JadeFalls, 17, 59, 1, 10},
+    {JadeFalls, 14, 38, 1, 10},  {JadeFalls, 16, 143, -1, 10}, {JadeFalls, 24, 35, 1, 10},
+    {JadeFalls, 25, 171, -1, 6}, {JadeFalls, 26, 59, 1, 10},
     {EmberKeep, 0, 97, 1, 10},   {EmberKeep, 1, 26, 1, 10},  {EmberKeep, 4, 174, -1, 6},
-    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 14, 174, -1, 10}, {EmberKeep, 18, 29, 1, 10},
-    {EmberKeep, 19, 171, -1, 10}, {EmberKeep, 21, 59, 1, 6}};
+    {EmberKeep, 9, 25, 1, 10},   {EmberKeep, 18, 174, -1, 10}, {EmberKeep, 22, 29, 1, 10},
+    {EmberKeep, 28, 171, -1, 10}, {EmberKeep, 30, 59, 1, 6}};
 // Where the foot and the hook are in the post's art, at the game's size, and the lantern's middle below the rope's end.
 constexpr float postW = PostArt.w * .5f, postH = PostArt.h * .5f, postFoot = 13, hookX = 50, hookY = 9;
 constexpr float lanternArm = hookX - postFoot, lanternDrop = 18;
