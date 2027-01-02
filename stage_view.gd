@@ -359,6 +359,8 @@ func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
 		material.set_shader_parameter("water_line", look.water + drop if look.water > 0.0 else 0.0)
 	backdrop.set_shader_parameter("far_x", commands[0])
 	backdrop.set_shader_parameter("gloom", info[8])
+	backdrop.set_shader_parameter("flash", info[11])
+	backdrop.set_shader_parameter("flash_x", info[12])
 	# The Oni King's great cut parts the picture along its line for a moment.
 	finish.set_shader_parameter("cut_line", (info[9] + drop) / SIZE.y)
 	finish.set_shader_parameter("cut_age", info[10])

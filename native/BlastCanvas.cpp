@@ -71,14 +71,15 @@ public:
     void set_layered(bool on) { game.layered = on; }
 
     // Stage (-1 while no stage is on screen), camera, stage clock, the first scenery, actor and HUD
-    // commands, how far the scene is moved down, whether the game is running, how dark the sky is, and the
-    // height and age of the Oni King's cut.
+    // commands, how far the scene is moved down, whether the game is running, how dark the sky is, the
+    // height and age of the Oni King's cut, and how bright lightning makes the sky and where.
     PackedFloat32Array scene_info() const
     {
         const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
                               float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
-                              float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge};
-        return pack(info, 11);
+                              float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge,
+                              game.skyLight(), game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX};
+        return pack(info, 13);
     }
 
     // Four values for each ledge: x, y, width and type.
