@@ -39,6 +39,8 @@ The ninja carries his katana in a scabbard behind his back. Every slash is one m
 
 Walls are solid, and he can hold on to them. Move into one in the air and he grabs it, hangs there for a moment, and then slides down with his katana in the wall. He cannot run up it. Jump kicks him off to the other side, and steering away or a dash lets go. Hold down to slide faster. A wall helps only once: to hang on again, or for a full kick, he has to reach another wall or the ground. So kick from wall to wall. Each of the first four stages has two climbs like that, with gems on the way. In Jade Falls and Ember Keep some of the walls have thorns, which are deadly.
 
+**The story** plays the first time you press Start Game: how the Oni King took your master, and why you are after him. It lasts a little over a minute. Hold Space, or the jump button on a controller, to skip it. Press **T** on the title screen (Y on a controller) to watch it again.
+
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 
 The campaign goes from Moonlit Roofs through Moon Gate Temple, Jade Falls and Ember Keep, then ends with the Oni King at Eclipse Shrine.
@@ -111,6 +113,8 @@ The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumbl
 
 `score_view.gd` keeps and draws the high scores and takes the names. It saves them in `user://scores.cfg`. `Run` only knows that the screen is open, and opens it after the victory screen or from the title menu.
 
+`story/story_view.gd` directs the opening story. Its shots, sounds, lines, flashes and shakes are in tables with their times at the top, and each shot is a function that draws one moment of it. `main.gd` holds the game still meanwhile. It remembers that the story was seen in `user://story.cfg`, so delete that file to start with the story again. The scripts in `tools/story` draw the `art/Story*.png` sheets, write the tables of their frames in `story`, and make the music and sounds `audio/Story*.ogg`. Run each from the project folder, such as `python3 tools/story/fighters.py .`, with NumPy, SciPy and Pillow installed, and ffmpeg for `sound.py`.
+
 `main.gd` draws the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
 1. It draws the scenery and the fighters into two off-screen pictures, and draws small pictures of the lights, the marks left on walls and the light shafts. Full graphics use the window's resolution, and light graphics use 640 by 360.
@@ -130,6 +134,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
 | `shaders/title_*.gdshader` and `title.gdshaderinc` | The sky, city, ninja and logo of the title screen |
+| `shaders/story_finish.gdshader` | Bloom, speed blur, colour and impact frames of the opening story |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
 | `art/Living.png` | Lightning bolts, lanterns and their posts, cracks and rubble |
 | `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |

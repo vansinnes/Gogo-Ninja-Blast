@@ -13,6 +13,12 @@ const MUTE_FLAG := 1 << 42
 const DEV_MENU := 8192
 const QUIET_FLAG := 1 << 41
 const ENTRANCE_FLAG := 1 << 40
+const MUTE := 128
+const FULLSCREEN := 1024
+# Only this script uses this one. It is above the simulation's own bits.
+const STORY := 1 << 20
+# What skips the story when it is held: jump, slash, confirm or pause.
+const SKIP := 4 | SLASH | CONFIRM | PAUSE
 # The boss has risen from the dead, which has its own music.
 const UNDEAD_FLAG := 1 << 43
 # The long sounds of the boss's entrance and of his return from the dead, which stop when those are skipped.
@@ -44,7 +50,7 @@ const KEYS := {
 	KEY_SHIFT: 16,
 	KEY_ENTER: 32, KEY_KP_ENTER: 32,
 	KEY_P: PAUSE, KEY_ESCAPE: PAUSE,
-	KEY_M: 128, KEY_H: 256, KEY_R: 512,
+	KEY_M: 128, KEY_H: 256, KEY_R: 512, KEY_T: STORY,
 	KEY_F: 1024, KEY_F11: 1024,
 	KEY_DOWN: 4096, KEY_S: 4096,
 }
@@ -75,6 +81,9 @@ var pad_aim := Vector2.ZERO
 var stage_view: StageView
 var title_view: TitleView
 var score_view: ScoreView
+# The opening story, and whether it was asked for on the title screen instead of by starting a game.
+var story: StoryView
+var retold := false
 var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
@@ -101,6 +110,8 @@ func _ready() -> void:
 	stage_view = StageView.new()
 	stage_view.sheets = ART
 	add_child(stage_view)
+	story = StoryView.new()
+	add_child(story)
 	title_view = TitleView.new()
 	title_view.sheets = ART
 	title_view.toast = stage_view.paint_toast
@@ -250,6 +261,9 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if canvas == null:
 		return
+	if story.running:
+		tell_story(delta)
+		return
 	var held := 0
 	for action in down.values():
 		held |= int(action)
@@ -263,7 +277,18 @@ func _process(delta: float) -> void:
 		if score_view.done:
 			canvas.close_scores()
 			pressed = 0
+	var before := mode
+	var on_title := title_view.showing and not title_view.covered
+	if on_title and (title_view.age > 1.0 and not StoryView.was_seen()):
+		StoryView.prepare()
+	if on_title and not title_view.reading and before != PAUSED and wants_story(mouse):
+		begin_story(true)
+		return
 	mode = canvas.advance(delta, held, pressed, mouse)
+	# The first game of all begins with the story. The stage waits behind it.
+	if on_title and mode == RUNNING and before != PAUSED and not StoryView.was_seen():
+		begin_story(false)
+		return
 	score_view.show_frame(mode == SCORES, canvas.run_info(), mouse, pad, delta)
 	commands = canvas.frame_commands()
 	var menu: PackedFloat32Array = canvas.menu_info()
@@ -287,10 +312,7 @@ func _process(delta: float) -> void:
 	pressed = 0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if (mode == RUNNING or pad != NO_PAD) and focused else Input.MOUSE_MODE_VISIBLE
 	if canvas.wants_fullscreen():
-		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		else:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		toggle_fullscreen()
 
 	var flags: int = canvas.sound_flags()
 	var audible := focused and (flags & MUTE_FLAG) == 0
@@ -321,6 +343,50 @@ func _process(delta: float) -> void:
 	if score_view.cue >= 0 and audible:
 		effects[score_view.cue].play()
 	score_view.cue = -1
+
+# T, Y on a controller, or a click on the words at the bottom of the title screen.
+func wants_story(mouse: Vector2) -> bool:
+	return pressed & STORY or (pad != NO_PAD and pressed & ULTIMATE) or (pressed & SLASH and title_view.story_button.has_point(mouse))
+
+func begin_story(again: bool) -> void:
+	retold = again
+	pressed = 0
+	music.stream_paused = true
+	stage_view.rest()
+	story.begin()
+	tell_story(0.0)
+
+func tell_story(delta: float) -> void:
+	var keys := 0
+	for action in down.values():
+		keys |= int(action)
+	# Sound and full screen work as ever. No time passes in the game itself.
+	if pressed & (MUTE | FULLSCREEN):
+		canvas.advance(0.0, 0, pressed & (MUTE | FULLSCREEN), Vector2(-99, -99))
+	pressed = 0
+	if canvas.wants_fullscreen():
+		toggle_fullscreen()
+	var menu: PackedFloat32Array = canvas.menu_info()
+	canvas.sound_flags()
+	story.pad = pad
+	story.audible = menu[3] == 0.0
+	var goes_on := story.advance(delta, keys & SKIP != 0, focused)
+	if not goes_on:
+		# The last picture is cut in two, like the title was, and what comes next lies behind it.
+		title_view.slice()
+		story.finish_up()
+		music.stream_paused = false
+		down.clear()
+	menu[0] = 0.0
+	menu[1] = 0.0
+	title_view.show_frame(menu, commands, Vector2(-99, -99), true, delta)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if focused else Input.MOUSE_MODE_VISIBLE
+
+func toggle_fullscreen() -> void:
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _draw() -> void:
 	# The stage view draws the stages itself unless the graphics are set to classic.

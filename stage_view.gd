@@ -321,6 +321,13 @@ func watch_speed(delta: float) -> void:
 	if slow > 4.0:
 		set_quality(quality - 1)
 
+# Stops all drawing while the opening story is on, which has the whole window to itself.
+func rest() -> void:
+	visible = false
+	for view in views:
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+
 func show_frame(canvas: Object, next: PackedFloat32Array, delta: float, sharp := false) -> void:
 	toast -= delta
 	var info: PackedFloat32Array = canvas.scene_info()
