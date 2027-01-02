@@ -645,6 +645,15 @@ inline void Run::scene()
             for (int j = 0, n = toughness(k); j < n; ++j)
                 box(a - n * 4 + j * 8, b + (hovers(k) ? 4 : 3), 7, 2, j < v.hp ? scarlet : navy);
     }
+    for (auto &c : crows)
+        if (c.live && c.wait <= 0)
+        {
+            const float a = rounded(c.x - offset), b = rounded(c.y);
+            const int pose = int(c.x * .045f + 4096) % 4;
+            sprite(Glow, a + c.dir * 16 - 15, b - 21, 30, 30, 0, scarlet, .8f);
+            sprite(frameOf(CrowArt, pose, CrowArt.w), a - CrowArt.w * .5f, b - 23, float(CrowArt.w * c.dir), 0,
+                   c.dir * bound(c.vy * .0016f, -.35f, .35f), 0xffffff, 1, foeSheet);
+        }
     for (auto q : shots)
         if (q.ttl > 0 && q.rocket)
         {
@@ -716,6 +725,18 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    // A flashing sign at the edge of the screen shows where a crow is about to come in.
+    for (auto &c : crows)
+        if (c.live && c.wait > 0)
+        {
+            const float a = c.dir > 0 ? 6 : 612, b = rounded(bound(c.y + viewDrop(), 56, 330)) - 12;
+            const bool lit = int(c.wait * 9) % 2 == 0;
+            box(a, b, 22, 24, lit ? scarlet : amber);
+            box(a + 2, b + 2, 18, 20, navy);
+            label("!", a + 11, b + 5, 2, lit ? amber : ivory);
+            for (int j = 0; j < 5; ++j)
+                box(c.dir > 0 ? a + 24 + j : a - 3 - j, b + 7 + j, 1, 10.f - j * 2, lit ? scarlet : amber);
+        }
     box(12, 11, 128, 38, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
     number(deaths, 3, 54, 18, scarlet);
@@ -791,9 +812,10 @@ inline void Run::overlay()
             label(act[i], 283, 97 + i * 17, 1.5f, ivory, false);
         }
         label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 231, 1, amber);
-        label("CROUCH UNDER STARS AND ROCKETS.", 320, 242, 1, amber);
-        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 253, 1, amber);
-        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 264, 1, amber);
+        label("CROUCH UNDER STARS AND ROCKETS.", 320, 240, 1, amber);
+        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 249, 1, amber);
+        label("CROWS COME FROM BOTH SIDES. WATCH THE EDGES.", 320, 258, 1, amber);
+        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 267, 1, amber);
         button(230, 278, "BACK");
     }
     else if (mode == Paused)

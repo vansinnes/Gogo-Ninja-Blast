@@ -50,6 +50,8 @@ Three enemies join the patrols, throwers and fliers:
 - **Lantern Drone** hovers out of reach and draws a dashed line before its laser. The aim locks when the line turns pink, so move or dash then.
 - **Kite Runner** crouches, then springs and glides at you, and can follow you to a nearby ledge.
 
+**Dusk Crows** fly in from the left and the right at random times in every stage, so no spot is safe for long. A flashing sign at the edge of the screen shows the side and the height. One slash kills a crow. Crouch under those at head height, and jump over the low ones. Later stages send them more often and more of them in pairs, one from each side. The Oni King's arena gets them one at a time.
+
 ## Edit or build
 
 `Main.tscn` and `main.gd` handle input and sound in Godot. Stage layouts, combat tuning, rules and the camera are in `native/Run.h`. `native/Paint.h` turns each frame into a list of sprite commands, in order: backdrop, scenery, fighters and effects, then the HUD and menus. The C++ extension passes only numbers to Godot. `native/BlastCanvas.cpp` describes them.
