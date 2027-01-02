@@ -18,3 +18,6 @@ native/godot-cpp/
 bin/*.exp
 bin/*.lib
 bin/*.pdb
+
+# Python cache
+__pycache__/

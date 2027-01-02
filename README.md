@@ -64,6 +64,8 @@ Three enemies join the patrols, throwers and fliers:
 
 `tools/draw_ninja.py` draws every frame of the ninja into `art/Ninja.png`, and writes where the frames are to `native/HeroFrames.h`. Change his look and poses there, run it with Python 3, numpy and Pillow, and then build the libraries. `Run::pose` in `native/Paint.h` picks the frames and `Run::ninja` moves his sword arm. His scarf is not in the frames: `native/Scarf.h` moves it like cloth, with weight, momentum and air drag.
 
+`tools/draw_enemies.py` does the same for the other enemies, their shots and the explosions. Each has its own file in `tools/foes`. The script packs them into `art/Enemies.png` and writes where the frames are to `native/Foes.h`. `Run::scene` in `native/Paint.h` picks the frames. The Oni King is not part of it: his art is `art/Boss.png`.
+
 `tools/draw_storm.py` paints `art/Storm.png` and makes the four sounds of the Oni King's great attacks, `audio/Cue12.wav` to `Cue15.wav`.
 
 `main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:

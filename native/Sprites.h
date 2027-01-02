@@ -22,12 +22,8 @@ inline constexpr Tile Glint = {569,119,18,18};
 inline constexpr Tile Hero = {589,119,500,48};
 // Two idle frames, then two sneaking ones.
 inline constexpr Tile HeroCrouch = {0,347,200,48};
-inline constexpr Tile Guard = {1091,119,500,48};
-inline constexpr Tile Caster = {0,185,500,48};
 inline constexpr Tile Scarf = {502,185,148,19};
-inline constexpr Tile Sword = {652,185,58,12};
 inline constexpr Tile Arc = {712,185,148,148};
-inline constexpr Tile Wisp = {862,185,144,36};
 inline constexpr Tile Roof = {1100,185,96,160};
 inline constexpr Tile Moss = {1198,185,96,160};
 inline constexpr Tile Fort = {1296,185,96,160};
