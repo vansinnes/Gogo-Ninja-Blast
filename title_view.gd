@@ -91,6 +91,7 @@ var shade: GradientTexture2D
 # The last picture of the title, cut in two, while the first stage begins behind it.
 var halves: ImageTexture
 var cut := 0.0
+var story_button := Rect2()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -196,8 +197,7 @@ func show_frame(info: PackedFloat32Array, next: PackedFloat32Array, pointer: Vec
 		leaves.restart()
 		near_leaves.restart()
 	elif was_showing and not showing and running:
-		halves = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-		cut = CUT_TIME
+		slice()
 	if cut > 0.0:
 		cut -= delta
 		if cut <= 0.0:
@@ -216,6 +216,11 @@ func show_frame(info: PackedFloat32Array, next: PackedFloat32Array, pointer: Vec
 		move_picture(delta)
 	menu.queue_redraw()
 	over.queue_redraw()
+
+# Keeps the picture that is on screen, and cuts it apart over what comes next.
+func slice() -> void:
+	halves = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	cut = CUT_TIME
 
 static func ease_out(t: float) -> float:
 	return 1.0 - pow(1.0 - clampf(t, 0.0, 1.0), 4.0)
@@ -336,7 +341,13 @@ func paint_menu(item: CanvasItem) -> void:
 		at.x = keycap(item, "D-PAD" if pad else "W / S", at, hint) + 2
 		at.x += words_at(item, PLAIN, "Select", at, 8.5, hint) + 12
 		at.x = keycap(item, names[0] if pad else "ENTER", at, hint) + 2
-		words_at(item, PLAIN, "Confirm", at, 8.5, hint)
+		at.x += words_at(item, PLAIN, "Confirm", at, 8.5, hint) + 12
+		# The opening story can be watched again, by key or by mouse.
+		story_button = Rect2(at.x - 3, 332, 52, 20)
+		if pad == 0 and story_button.has_point(mouse):
+			hint = Color(CYAN, late)
+		at.x = keycap(item, names[7] if pad else "T", at, hint) + 2
+		words_at(item, PLAIN, "Story", at, 8.5, hint)
 
 # The mark of the chosen row: a red blade with a bright edge.
 func paint_blade(item: CanvasItem, y: float, grown: float) -> void:
