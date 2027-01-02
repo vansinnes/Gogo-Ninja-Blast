@@ -106,6 +106,13 @@ inline void Run::stockShaft(int i)
         if (g.stage == stage && g.strip == i && ne < maxEnemies - 1)
             enemies[ne++] = {g.kind, toughness(g.kind), i, plats[i].x + g.offset, g.y, g.y, g.kind > Demon ? 1.4f : .8f};
 }
+// Keeps what hovers in a shaft between its walls.
+inline void Run::leash(Enemy &b) const
+{
+    for (int i = np; i < np + nt; ++i)
+        if (plats[i].base == b.platform)
+            b.x = bound(b.x, plats[i].x + plats[i].w + 16, plats[b.platform].x + plats[b.platform].w - 16);
+}
 // The tower whose shaft the ninja is in, or -1. Below its foot he counts as in it only between the walls.
 inline int Run::shaft() const
 {

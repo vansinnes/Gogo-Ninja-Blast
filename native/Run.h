@@ -929,7 +929,9 @@ struct Run
         if (b.clock > charge)
         {
             b.x = bound(b.x + bound(x + sign(dx) * 115 - b.x, -1, 1) * 55 * dt, q.x - 140, q.x + q.w + 140);
-            b.base = low(b.base + bound(y - 70 - b.base, -36, 36) * dt, q.y - 50);
+            leash(b);
+            if (mag(b.y - y) < 240)
+                b.base = low(b.base + bound(y - 70 - b.base, -36, 36) * dt, q.y - 50);
             if (b.clock - dt <= charge)
                 sound(Warning);
         }
@@ -1532,6 +1534,7 @@ struct Run
                 if (mag(dx) < 210 && mag(dy) < 220)
                 {
                     b.x -= sign(dx) * dt * (58 + tier() * 12);
+                    leash(b);
                     b.base += bound(y - 6 - b.base, -62, 62) * dt;
                 }
             }
@@ -1981,6 +1984,7 @@ struct Run
     template <class Draw> void stretches(int plat, float from, float to, Draw draw) const;
     void setTowers();
     void stockShaft(int i);
+    void leash(Enemy &b) const;
     int shaft() const;
     template <class Face> void walls(Face face) const;
     void meetWalls(float lastX, float lastY, int direction);
