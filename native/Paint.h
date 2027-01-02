@@ -62,13 +62,11 @@ inline void Run::number(int n, int digits, float a, float b, int tint)
     }
     label(buf, a, b, 1, tint, false);
 }
-inline void Run::button(int a, int b, const char *str, bool active, int icon)
+inline void Run::button(int a, int b, const char *str, bool active)
 {
     bool hover = inside(float(a), float(b), 179, 31);
     sprite(active ? (hover ? Select : Play) : (hover ? Focus : Sub), float(a), float(b));
-    if (icon)
-        sprite(icon == 1 ? Triangle : Pad, float(a + (icon == 1 ? 26 : 24)), float(b + 7));
-    label(str, float(a + (icon ? 102 : 90)), float(b + 7), 2, ivory);
+    label(str, float(a + 90), float(b + 7), 2, ivory);
 }
 struct Prop
 {
@@ -1088,40 +1086,8 @@ inline void Run::scene()
 }
 inline void Run::overlay()
 {
-    if (mode == Instructions)
-    {
-        box(0, 0, 640, 360, navy, .8f);
-        box(66, 37, 508, 286, navy, .98f);
-        box(66, 37, 508, 2, scarlet);
-        label("CONTROLS", 320, 51, 3, ivory);
-        // The buttons are named by where they are, so they match what is printed on each kind of controller.
-        const char *face[][3] = {{"A / LB", "X / RT", "B / LT"},
-                                 {"A / LB", "X / RT", "B / LT"},
-                                 {"CROSS / L1", "SQUARE / R2", "CIRCLE / L2"},
-                                 {"B / L", "Y / ZR", "A / ZL"}};
-        const char *pads[] = {"L STICK / D-PAD", face[pad][0], "R STICK", face[pad][1], "DOWN", face[pad][2],
-                              pad == PlayStationPad ? "OPTIONS" : pad == NintendoPad ? "+" : "MENU", "-"};
-        const char *keys[] = {"A / D", "SPACE / W", "MOUSE", "LEFT CLICK", "S / DOWN", "SHIFT", "ESC / P", "M / F / G"};
-        const char *act[] = {"MOVE LEFT / RIGHT",     "JUMP / DOUBLE JUMP",   "AIM KATANA",
-                             "SLASH / HOLD TO CHAIN", "CROUCH / SNEAK", "DASH THROUGH ATTACKS", "PAUSE",
-                             "SOUND / SCREEN / GRAPHICS"};
-        label("KEYBOARD", 82, 82, 1, amber, false);
-        label("CONTROLLER", 180, 82, 1, amber, false);
-        for (int i = 0; i < 8; ++i)
-        {
-            label(keys[i], 82, 97 + i * 16, 1.5f, pad ? 0x6f86b8 : cyan, false);
-            label(pads[i], 180, 97 + i * 16, 1.5f, pad ? cyan : 0x6f86b8, false);
-            label(act[i], 326, 97 + i * 16, 1.5f, ivory, false);
-        }
-        label("ONE HIT IS FATAL. LANTERNS MARK CHECKPOINTS.", 320, 226, 1, amber);
-        label("CROUCH UNDER STARS AND ROCKETS.", 320, 235, 1, amber);
-        label("CUT STARS. A CUT ROCKET EXPLODES WIDE.", 320, 244, 1, amber);
-        label("CROWS COME FROM BOTH SIDES. WATCH THE EDGES.", 320, 253, 1, amber);
-        label("BE IN THE AIR WHEN THE ONI KING LANDS.", 320, 262, 1, amber);
-        label("JUMP OVER HIS WAIST-HIGH CUT OR CROUCH.", 320, 271, 1, amber);
-        button(230, 278, "BACK");
-    }
-    else if (mode == Paused)
+    // title_view.gd draws the title screen and the controls.
+    if (mode == Paused)
     {
         box(0, 0, 640, 360, navy, .78f);
         label("PAUSED", 320, 94, 4, ivory);
@@ -1180,32 +1146,10 @@ inline void Run::devPanel()
 inline void Run::render()
 {
     count = worldQuad = actorQuad = hudQuad = 0;
-    if (mode == Title || (mode == Instructions && prev == Title))
-    {
-        sprite({0, 0, 1672, 941}, 0, 0, 640, 360, 0, 0xffffff, 1, 1);
-        for (int i = 0; i < 20; ++i)
-        {
-            float a = float(int(37000 + i * 143 - time * (10 + i % 6 * 5)) % 710 - 30),
-                  b = float(int(71 * i + time * (9 + i % 9)) % 400 - 20);
-            if (a < 315 && b > 20 && b < 290)
-                continue;
-            sprite(Leaf, a, b, 6 + i % 8, 5 + i % 6, time * .8f + i, 0xffffff, .82f);
-        }
-        sprite(Star, 60, 55, 21, 21, time * .7f, amber);
-        sprite(Star, 263, 45, 21, 21, -time * .7f, amber);
-        sprite(LogoGOGO, 88, 31, 163, 62);
-        sprite(LogoNINJA, 14, 69, 301, 106);
-        sprite(LogoBLAST, 20, 131, 290, 87);
-        float blink = high(0, sine(time * 3));
-        sprite(Glint, 275, 60, 20, 20, time, ivory, blink);
-        sprite(Glint, 364, 288, 23, 23, time, cyan, 1 - blink);
-        button(76, 218, "START GAME", !choice, 1);
-        button(76, 255, "CONTROLS", choice, 2);
-    }
-    else
+    if (!onTitle())
         scene();
     overlay();
-    for (int i = entrance > 0 && mode == Running ? 2 : 0; i < 2; ++i)
+    for (int i = mode == Title || mode == Instructions || (entrance > 0 && mode == Running) ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);

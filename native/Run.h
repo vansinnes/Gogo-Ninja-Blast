@@ -262,6 +262,24 @@ enum DevRow
 };
 constexpr int devRows = LevelRow + int(sizeof names / sizeof *names);
 constexpr float devX = 222, devW = 196, devH = 20;
+// The title menu. title_view.gd draws it, and has the same numbers.
+enum TitleRow
+{
+    PlayRow,
+    ControlsRow,
+    GraphicsRow,
+    QuitRow,
+    titleRows
+};
+constexpr float titleX = 34, titleY = 212, titleW = 226, titlePitch = 28;
+// What the menus ask of Godot, which carries it out.
+enum Request
+{
+    NoRequest,
+    NextGraphics,
+    PreviousGraphics,
+    Quit
+};
 inline float devRowY(int row)
 {
     return row < LevelRow ? 80.f + row * 22 : 170.f + (row - LevelRow) * 22;
@@ -391,7 +409,7 @@ struct Run
     bool airDash = true, clickBlocked = false, crouch = false;
     // The dev menu freezes the game while it is open. Its switches stay as they are when it closes.
     bool devOpen = false, god = false, fly = false, quiet = false;
-    int devRow = 0, safeFloor = 0;
+    int devRow = 0, safeFloor = 0, request = NoRequest;
     Quad list[3200];
     // Quads before worldQuad are the backdrop, those up to actorQuad the scenery, those up to hudQuad
     // everything that moves, and the rest lie over the scene.
@@ -562,6 +580,11 @@ struct Run
         load(first);
         sound(Menu);
     }
+    // The title screen is up, or the controls over it.
+    bool onTitle() const
+    {
+        return mode == Title || (mode == Instructions && prev == Title);
+    }
     bool inside(float a, float b, float w, float h) const
     {
         return mx >= a && mx < a + w && my >= b && my < b + h;
@@ -645,22 +668,35 @@ struct Run
         }
         if (mode == Title)
         {
-            bool first = inside(76, 218, 181, 32), second = inside(76, 255, 181, 32);
-            if ((mx != lastMx || my != lastMy) && (first || second))
-                choice = second;
-            if (pressed & (Up | Down | Left | Right))
+            int over = -1;
+            for (int i = 0; i < titleRows; ++i)
+                if (inside(titleX, titleY + i * titlePitch, titleW, titlePitch))
+                    over = i;
+            if (over >= 0 && (click || mx != lastMx || my != lastMy))
+                choice = over;
+            lastMx = mx;
+            lastMy = my;
+            if (pressed & (Up | Down))
             {
-                choice ^= 1;
+                choice = (choice + (pressed & Up ? titleRows - 1 : 1)) % titleRows;
                 sound(Menu);
                 return;
             }
-            if ((pressed & Help) || (ok && choice) || (click && second))
+            const bool pick = ok || (pressed & Jump) || (click && over >= 0);
+            if (choice == GraphicsRow && (pick || (pressed & (Left | Right))))
+            {
+                request = pressed & Left ? PreviousGraphics : NextGraphics;
+                sound(Menu);
+            }
+            else if ((pressed & Help) || (pick && choice == ControlsRow))
             {
                 prev = Title;
                 mode = Instructions;
                 sound(Menu);
             }
-            else if (ok || (pressed & Jump) || (click && first))
+            else if (pick && choice == QuitRow)
+                request = Quit;
+            else if (pick)
                 start();
         }
         else if (mode == Instructions)
@@ -1884,6 +1920,6 @@ struct Run
     void box(float a, float b, float w, float h, int color, float alpha = 1);
     void label(const char *str, float a, float b, float size = 1, int tint = 0xffffff, bool center = true);
     void number(int n, int digits, float a, float b, int tint = 0xffffff);
-    void button(int a, int b, const char *str, bool active = true, int icon = 0);
+    void button(int a, int b, const char *str, bool active = true);
 };
 } // namespace blast

@@ -277,8 +277,8 @@ func add_particles(amount: int, depth: float, strength: float) -> GPUParticles2D
 	add_child(particles)
 	return particles
 
-func next_quality() -> void:
-	set_quality(CLASSIC if quality == FULL else quality + 1)
+func next_quality(step := 1) -> void:
+	set_quality(posmod(quality + step, FULL + 1))
 	chosen = true
 	var settings := ConfigFile.new()
 	settings.set_value("graphics", "quality", quality)
@@ -312,14 +312,14 @@ func watch_speed(delta: float) -> void:
 	if slow > 4.0:
 		set_quality(quality - 1)
 
-func show_frame(canvas: Object, next: PackedFloat32Array, delta: float) -> void:
+func show_frame(canvas: Object, next: PackedFloat32Array, delta: float, sharp := false) -> void:
 	toast -= delta
 	var info: PackedFloat32Array = canvas.scene_info()
 	visible = info[0] >= 0.0 and quality > CLASSIC and info[3] == 1.0
 	for view in views:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 	# Light draws a stage at its own 640 by 360 and then enlarges it, which is far less work.
-	var sizing := Window.CONTENT_SCALE_MODE_VIEWPORT if visible and quality == LIGHT else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	var sizing := Window.CONTENT_SCALE_MODE_VIEWPORT if visible and quality == LIGHT and not sharp else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if get_window().content_scale_mode != sizing:
 		get_window().content_scale_mode = sizing
 	if not visible:
