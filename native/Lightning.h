@@ -157,7 +157,7 @@ inline float Run::skyLight() const
             light = high(light, (i == 1 ? .8f : .55f) * (1 - t / fade));
     }
     const float left = high(0, 1 - sky.age / strikeGlow);
-    return high(light, left * left);
+    return high(high(light, left * left), whirlLight());
 }
 inline void Run::skyBack(float offset)
 {
@@ -168,7 +168,7 @@ inline void Run::skyBack(float offset)
     if (!layered)
     {
         box(0, -200, 640, 760, 0x9cc4f2, .2f * light);
-        const float a = sky.age < sky.farAge ? sky.x - offset : sky.farX;
+        const float a = whirlLight() > 0 ? x - offset : sky.age < sky.farAge ? sky.x - offset : sky.farX;
         sprite(Glow, a - 260, -190, 520, 400, 0, 0x9cc4f2, .5f * light);
     }
     if (sky.farAge > .5f)

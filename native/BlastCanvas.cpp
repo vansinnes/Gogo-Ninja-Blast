@@ -99,7 +99,8 @@ public:
         const float info[] = {game.hudQuad ? float(game.stage) : -1.f, game.cam, game.world, float(game.worldQuad),
                               float(game.actorQuad), float(game.hudQuad), game.viewDrop() + game.jolt,
                               float(game.mode == blast::Running && !game.devOpen), game.gloom, game.cutY, game.cutAge,
-                              game.skyLight(), game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX};
+                              game.skyLight(),
+                              game.whirlLight() > 0 ? game.x - game.cam : game.sky.age < game.sky.farAge ? game.sky.x - game.cam : game.sky.farX};
         return pack(info, 13);
     }
 

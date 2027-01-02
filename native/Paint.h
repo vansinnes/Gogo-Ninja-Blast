@@ -1051,6 +1051,7 @@ inline void Run::scene()
         ninja(px, py);
         tornado(px, py, true);
     }
+    whirlBolts(offset);
     if (daze > 0 && mode == Running)
     {
         dizzy(px, py - 46);
