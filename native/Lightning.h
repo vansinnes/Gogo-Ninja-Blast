@@ -28,7 +28,7 @@ inline void Run::setSky()
     sky.far = 2 + random() * 6;
 }
 // Hurts an enemy by something other than the sword, with the sword's score and kills.
-inline void Run::slay(Enemy &b, int damage)
+inline void Run::slay(Enemy &b, float damage)
 {
     if (!b.hp || b.kind == Demon)
         return;
@@ -40,7 +40,7 @@ inline void Run::slay(Enemy &b, int damage)
         return;
     burst(b.x, middle, 28, 0xff4162, 211);
     burst(b.x, middle, 12, snow, 240);
-    kills++;
+    slain();
     score += 150;
 }
 // Picks a place near where the ninja is heading. There is none when no roof close by is safe to strike.

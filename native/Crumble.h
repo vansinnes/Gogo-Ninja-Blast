@@ -130,7 +130,7 @@ inline void Run::crumble()
             b.drop = dt;
             b.attack = b.flash = 0;
             b.clock = 1;
-            kills++;
+            slain();
             score += 150;
             burst(b.x, top - 24, 14, 0xff4162, 170);
         }

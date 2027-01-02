@@ -7,10 +7,11 @@ const CONFIRM := 32
 const PAUSE := 64
 const RUNNING := 2
 const PAUSED := 3
-const MUTE_FLAG := 1 << 30
+const ULTIMATE := 16384
+const MUTE_FLAG := 1 << 42
 const DEV_MENU := 8192
-const QUIET_FLAG := 1 << 29
-const ENTRANCE_FLAG := 1 << 28
+const QUIET_FLAG := 1 << 41
+const ENTRANCE_FLAG := 1 << 40
 # The long sounds of the boss's entrance, which stop when it is skipped.
 const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19]
 const COMMAND_SIZE := 12
@@ -28,6 +29,7 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Entrance.png"),
 	preload("res://art/Living.png"),
 	preload("res://art/Climb.png"),
+	preload("res://art/Tornado.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -45,6 +47,7 @@ const KEYS := {
 const PAD_BUTTONS := {
 	JOY_BUTTON_A: 4 | CONFIRM, JOY_BUTTON_LEFT_SHOULDER: 4,
 	JOY_BUTTON_X: SLASH, JOY_BUTTON_RIGHT_SHOULDER: SLASH,
+	JOY_BUTTON_Y: ULTIMATE,
 	JOY_BUTTON_BACK: 256,
 	JOY_BUTTON_DPAD_LEFT: 1, JOY_BUTTON_DPAD_RIGHT: 2,
 	JOY_BUTTON_DPAD_UP: 2048, JOY_BUTTON_DPAD_DOWN: 4096,
@@ -100,7 +103,7 @@ func _ready() -> void:
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
 	music = make_player(track, linear_to_db(0.38))
-	for i in range(27):
+	for i in range(29):
 		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
 	Input.joy_connection_changed.connect(on_pad_connection)
 
@@ -135,6 +138,8 @@ func _input(event: InputEvent) -> void:
 		record_input(event.keycode, KEYS[event.keycode], event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		record_input(-1, SLASH, event.pressed)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		record_input(-2, ULTIMATE, event.pressed)
 
 func pad_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
@@ -164,7 +169,7 @@ func pad_input(event: InputEvent) -> void:
 		elif down.has(id) and push < rule[3] - 0.1:
 			record_input(id, rule[2], false)
 
-# Keys have positive ids and the mouse has -1.
+# Keys have positive ids and the mouse has -1 and -2.
 func pad_id(device: int, control: int) -> int:
 	return -1000 * (device + 1) - control
 

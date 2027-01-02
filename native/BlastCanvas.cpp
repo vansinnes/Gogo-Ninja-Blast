@@ -48,9 +48,10 @@ public:
         game.stickY = aim.y;
     }
 
-    int sound_flags()
+    // A bit for each Cue that starts, and from bit 40 on what the sound should do.
+    int64_t sound_flags()
     {
-        int flags = game.sounds | (game.entrance > 0 ? 1 << 28 : 0) | (game.quiet ? 1 << 29 : 0) | (game.muted ? 1 << 30 : 0);
+        const int64_t flags = game.sounds | int64_t(game.entrance > 0) << 40 | int64_t(game.quiet) << 41 | int64_t(game.muted) << 42;
         game.sounds = 0;
         return flags;
     }

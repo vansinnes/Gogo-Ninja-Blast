@@ -104,7 +104,7 @@ inline void Run::stockShaft(int i)
             gems[ng++] = {plats[i].x + t.offset, t.y, false};
     for (const auto &g : guests)
         if (g.stage == stage && g.strip == i && ne < maxEnemies - 1)
-            enemies[ne++] = {g.kind, toughness(g.kind), i, plats[i].x + g.offset, g.y, g.y, g.kind > Demon ? 1.4f : .8f};
+            enemies[ne++] = {g.kind, float(toughness(g.kind)), i, plats[i].x + g.offset, g.y, g.y, g.kind > Demon ? 1.4f : .8f};
 }
 // Keeps what hovers in a shaft between its walls.
 inline void Run::leash(Enemy &b) const
@@ -182,7 +182,7 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
             if (vx * side > 0)
                 vx = 0;
             // Hands on the edge: he swings himself up.
-            if (direction == side && y - top < vaultReach && vy > -200 && floorId < 0)
+            if (direction == side && y - top < vaultReach && vy > -200 && floorId < 0 && whirl <= 0)
                 vy = -root(2100 * (y - top + 8));
         }
         if (mag((x - stand) * side) < 1.5f && y - 22 < bottom)
@@ -209,7 +209,7 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
 // Whether he holds on to the wall he touches. Once he does, or after a kick, only steering away lets go.
 inline bool Run::clings(int direction) const
 {
-    return wallSide && floorId < 0 && dash <= 0 && daze <= 0 && !fly && kickTime <= 0 && vy >= -climbSpeed - 1 &&
+    return wallSide && floorId < 0 && dash <= 0 && daze <= 0 && whirl <= 0 && !fly && kickTime <= 0 && vy >= -climbSpeed - 1 &&
            (direction == wallSide || (!direction && (grip || kicks || leapt)));
 }
 inline void Run::holdWall(int keys)

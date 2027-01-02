@@ -506,6 +506,9 @@ inline void Run::oniKing(const Enemy &v, float a, float b, bool warn)
 // Picks his frame, the side he faces and whether his sword arm is moved apart from his body.
 inline Run::Look Run::pose() const
 {
+    // In the tornado he turns so fast that he is seen from one side and then the other.
+    if (whirl > 0)
+        return {hero::StrikeCut + 1 + int(world * 30) % 2, int(world * 30) / 2 % 2 ? 1 : -1, 0, true, false};
     const bool cutting = slash > 0, returning = !cutting && sheathed < 1, flipping = flip > 0;
     const bool moving = mag(vx) > 20;
     // For a moment after a kick he still stretches away from the wall.
@@ -613,6 +616,14 @@ inline void Run::ninja(float px, float py)
         handX = at.shoulderX + 5;
         handY = at.shoulderY - 20;
         blade.w = hero::grip + 4 + int((bodyHalf * 2 + 2 - handX) / cosine(theta) - hold);
+        inFront = true;
+    }
+    else if (whirl > 0)
+    {
+        // Held straight out, a little higher and lower as he turns.
+        theta = .2f * sine(world * 31);
+        handX = at.shoulderX + armLong * cosine(theta);
+        handY = at.shoulderY + armLong * sine(theta);
         inFront = true;
     }
     else if (armed)
@@ -968,7 +979,11 @@ inline void Run::scene()
             sprite(Glint, a - 26, b - 46, 52, 52, world * 9);
         if (k > Demon && v.hp < toughness(k))
             for (int j = 0, n = toughness(k); j < n; ++j)
-                box(a - n * 4 + j * 8, b + (hovers(k) ? 4 : 3), 7, 2, j < v.hp ? scarlet : navy);
+                {
+                const float c = a - n * 4 + j * 8, d = b + (hovers(k) ? 4 : 3);
+                box(c, d, 7, 2, navy);
+                box(c, d, 7 * bound(v.hp - j, 0, 1), 2, scarlet);
+            }
     }
     for (auto &c : crows)
         if (c.live && c.wait <= 0)
@@ -1030,8 +1045,12 @@ inline void Run::scene()
     lanternsFront(offset);
     skyFront(offset);
     float px = rounded(x - offset), py = rounded(y);
-    if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0))
+    if (mode != Dead && (iframe <= 0 || int(iframe * 21) % 2 == 0 || dash > 0 || whirl > 0))
+    {
+        tornado(px, py, false);
         ninja(px, py);
+        tornado(px, py, true);
+    }
     if (daze > 0 && mode == Running)
     {
         dizzy(px, py - 46);
@@ -1042,6 +1061,8 @@ inline void Run::scene()
     else if (stage == EclipseShrine && assault(enemies[0]) == Cutline && enemies[0].vault <= 0 && roar <= 0 &&
              enemies[0].attack <= 0 && enemies[0].clock < .85f && mode == Running)
         label("JUMP OR CROUCH!", bound(px, 95, 545), py - 74, 2, amber);
+    else if (furyGlow > 0 && mode == Running)
+        label("ULTIMATE READY", bound(px, 50, 590), py - 66, 1, int(time * 8) % 2 ? ivory : cyan);
     for (auto &q : sparks)
         if (q.ttl > 0)
             box(rounded(q.x - offset), rounded(q.y), q.ttl > .18f ? 4 : 2, 2, q.color);
@@ -1066,7 +1087,7 @@ inline void Run::scene()
             for (int j = 0; j < 5; ++j)
                 box(c.dir > 0 ? a + 24 + j : a - 3 - j, b + 7 + j, 1, 10.f - j * 2, lit ? scarlet : amber);
         }
-    box(12, 11, 128, 38, navy, .92f);
+    box(12, 11, 128, fury >= furyFull ? 64 : 52, navy, .92f);
     label("FALLS", 19, 18, 1, ivory, false);
     number(deaths, 3, 54, 18, scarlet);
     sprite(Gem, 108, 15);
@@ -1074,6 +1095,7 @@ inline void Run::scene()
     label("DASH", 19, 35, 1, ivory, false);
     box(50, 36, 81, 5, 0x243363);
     box(50, 36, 81 * (1 - high(cool, 0) / .68f), 5, cyan);
+    furyBar();
     box(248, 11, 144, 31, navy, .9f);
     label(stage == EclipseShrine && enraged ? "ONI KING / RAGE" : names[stage], 320, 17, 1, ivory);
     if (stage == EclipseShrine)
