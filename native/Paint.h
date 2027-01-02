@@ -517,7 +517,7 @@ inline Run::Look Run::pose() const
     const bool moving = mag(vx) > 20;
     // For a moment after a kick he still stretches away from the wall.
     const bool onWall = grip && floorId < 0, kicking = leapt && !onWall && floorId < 0 && kickTime > -.05f;
-    const bool stuck = onWall && !cutting && vy > 20;
+    const bool stuck = onWall && !cutting;
     const int side = cutting ? slashDir : flipping ? flipDir : onWall ? wallSide : kicking ? kickDir : face;
     const float spent = slashTime - slash;
 
@@ -537,10 +537,8 @@ inline Run::Look Run::pose() const
     }
     else if (onWall && side != wallSide)
         use(hero::Kick, hero::KickCut, 0); // He cuts at what is behind him, with a foot on the wall.
-    else if (onWall && vy > 20)
-        use(hero::Slide, hero::SlideCut, int(wallTime * 9) % 4);
     else if (onWall)
-        use(hero::Climb, hero::ClimbCut, int(wallTime * 30) % 8);
+        use(hero::Slide, hero::SlideCut, vy > 20 ? int(wallTime * 9) % 4 : 0);
     else if (kicking && side == kickDir)
         use(hero::Kick, hero::KickCut, kickTime > kickLock * .5f ? 0 : 1);
     else if (floorId < 0)
@@ -1092,6 +1090,9 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    // The high scores cover the stage and have no room for its panels.
+    if (mode == Scores)
+        return;
     if (entrance > 0)
     {
         title();
@@ -1216,7 +1217,7 @@ inline void Run::overlay()
               : mode == Won ? "THE CURSE IS BROKEN"
                             : names[stage + 1],
               320, 186, 1, ivory);
-        button(230, 213, mode == Dead ? "RETRY" : mode == Won ? "TITLE" : "CONTINUE");
+        button(230, 213, mode == Dead ? "RETRY" : "CONTINUE");
     }
 }
 inline void Run::devPanel()
@@ -1253,7 +1254,7 @@ inline void Run::render()
     if (!onTitle())
         scene();
     overlay();
-    for (int i = mode == Title || mode == Instructions || ((entrance > 0 || rebirth >= darkenAt) && mode == Running) ? 2 : 0; i < 2; ++i)
+    for (int i = mode == Title || mode == Instructions || mode == Scores || ((entrance > 0 || rebirth >= darkenAt) && mode == Running) ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);

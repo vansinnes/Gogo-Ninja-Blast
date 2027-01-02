@@ -7,13 +7,16 @@ const CONFIRM := 32
 const PAUSE := 64
 const RUNNING := 2
 const PAUSED := 3
+const SCORES := 7
 const ULTIMATE := 16384
 const MUTE_FLAG := 1 << 42
 const DEV_MENU := 8192
 const QUIET_FLAG := 1 << 41
 const ENTRANCE_FLAG := 1 << 40
-# The long sounds of the boss's entrance, which stop when it is skipped.
-const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19]
+# The boss has risen from the dead, which has its own music.
+const UNDEAD_FLAG := 1 << 43
+# The long sounds of the boss's entrance and of his return from the dead, which stop when those are skipped.
+const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19, 29, 30]
 const COMMAND_SIZE := 12
 # What the menus ask for, shared with the simulation's Request enum.
 enum { NO_REQUEST, NEXT_GRAPHICS, PREVIOUS_GRAPHICS, QUIT_GAME }
@@ -30,6 +33,9 @@ const ART: Array[Texture2D] = [
 	preload("res://art/Living.png"),
 	preload("res://art/Climb.png"),
 	preload("res://art/Tornado.png"),
+	preload("res://art/Undead.png"),
+	preload("res://art/Haunt.png"),
+	preload("res://art/Reborn.png"),
 ]
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
@@ -68,6 +74,7 @@ var pad_device := -1
 var pad_aim := Vector2.ZERO
 var stage_view: StageView
 var title_view: TitleView
+var score_view: ScoreView
 var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
@@ -75,6 +82,7 @@ var mode := 0
 var in_entrance := false
 var focused := true
 var music: AudioStreamPlayer
+var dirge: AudioStreamPlayer
 var effects: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
@@ -82,7 +90,7 @@ func _ready() -> void:
 		push_error("GoGo Ninja Blast needs the bundled GDExtension for a 64-bit Windows or Linux editor.")
 		return
 	var extension = ClassDB.instantiate("BlastCanvas")
-	if extension == null or not extension.has_method("menu_info"):
+	if extension == null or not extension.has_method("run_info"):
 		if is_instance_valid(extension):
 			extension.free()
 		push_error("GoGo Ninja Blast could not initialize its game library. Open the complete updated project folder.")
@@ -97,15 +105,23 @@ func _ready() -> void:
 	title_view.sheets = ART
 	title_view.toast = stage_view.paint_toast
 	add_child(title_view)
+	score_view = ScoreView.new()
+	score_view.kit = title_view
+	score_view.toast = stage_view.paint_toast
+	add_child(score_view)
 
-	var track := preload("res://audio/Chase.wav").duplicate() as AudioStreamWAV
+	music = make_player(make_loop(preload("res://audio/Chase.wav")), linear_to_db(0.38))
+	dirge = make_player(make_loop(preload("res://audio/Dirge.wav")), linear_to_db(0.4))
+	for i in range(40):
+		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
+	Input.joy_connection_changed.connect(on_pad_connection)
+
+func make_loop(source: AudioStreamWAV) -> AudioStreamWAV:
+	var track := source.duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	track.loop_begin = 0
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
-	music = make_player(track, linear_to_db(0.38))
-	for i in range(29):
-		effects.append(make_player(load("res://audio/Cue%02d.wav" % i)))
-	Input.joy_connection_changed.connect(on_pad_connection)
+	return track
 
 func make_player(stream: AudioStream, volume := 0.0) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
@@ -129,7 +145,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouseButton \
 			or (event is InputEventMouseMotion and event.relative.length() > 2.0):
 		pad = NO_PAD
-	if event is InputEventKey and is_dev_key(event):
+	# While a name is being entered, the keys write it.
+	if event is InputEventKey and score_view.entering:
+		if event.pressed:
+			score_view.type(event)
+	elif event is InputEventKey and is_dev_key(event):
 		if event.pressed and not event.echo:
 			pressed |= DEV_MENU
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
@@ -237,11 +257,18 @@ func _process(delta: float) -> void:
 	canvas.set_pad(pad, pad_aim if pad_aim.length() > AIM_DEADZONE else Vector2.ZERO)
 	# The mouse is kept off the buttons on screen while a controller is in use.
 	var mouse := get_local_mouse_position() if pad == NO_PAD else Vector2(-99, -99)
+	if mode == SCORES:
+		pressed &= ~DEV_MENU
+		score_view.act(pressed, held, mouse, pad, delta)
+		if score_view.done:
+			canvas.close_scores()
+			pressed = 0
 	mode = canvas.advance(delta, held, pressed, mouse)
+	score_view.show_frame(mode == SCORES, canvas.run_info(), mouse, pad, delta)
 	commands = canvas.frame_commands()
 	var menu: PackedFloat32Array = canvas.menu_info()
 	# The controls screen is drawn at the window's resolution, even over a stage that is not.
-	stage_view.show_frame(canvas, commands, delta, menu[1] > 0.0)
+	stage_view.show_frame(canvas, commands, delta, menu[1] > 0.0 or mode == SCORES)
 	match canvas.take_request():
 		NEXT_GRAPHICS:
 			stage_view.next_quality()
@@ -253,6 +280,7 @@ func _process(delta: float) -> void:
 		QUIT_GAME:
 			get_tree().quit()
 	title_view.pad = pad
+	title_view.covered = mode == SCORES
 	title_view.graphics = StageView.QUALITY_NAMES[stage_view.quality].get_slice(" ", 1)
 	title_view.show_frame(menu, commands, mouse, mode == RUNNING, delta)
 	queue_redraw()
@@ -266,12 +294,20 @@ func _process(delta: float) -> void:
 
 	var flags: int = canvas.sound_flags()
 	var audible := focused and (flags & MUTE_FLAG) == 0
+	# The undead king has his own music. It starts once he has risen, and the old one waits until he is gone.
+	var haunted := flags & UNDEAD_FLAG != 0
+	if not haunted:
+		dirge.stop()
+	elif not dirge.playing and mode == RUNNING and not flags & ENTRANCE_FLAG:
+		dirge.play()
 	if not music.playing and mode == RUNNING:
 		music.play()
-	music.stream_paused = not focused
+	music.stream_paused = not focused or haunted
+	dirge.stream_paused = not focused
 	# The music steps back while the boss makes his entrance.
 	var loud := 0.14 if flags & ENTRANCE_FLAG else 0.38
 	music.volume_db = linear_to_db(loud) if audible and (flags & QUIET_FLAG) == 0 else -80.0
+	dirge.volume_db = linear_to_db(0.4) if audible and (flags & QUIET_FLAG) == 0 else -80.0
 	if in_entrance and not flags & ENTRANCE_FLAG:
 		for i in ENTRANCE_SOUNDS:
 			effects[i].stop()
@@ -282,6 +318,9 @@ func _process(delta: float) -> void:
 		effects[i].volume_db = 0.0 if audible else -80.0
 		if audible and (flags & (1 << i)) != 0:
 			effects[i].play()
+	if score_view.cue >= 0 and audible:
+		effects[score_view.cue].play()
+	score_view.cue = -1
 
 func _draw() -> void:
 	# The stage view draws the stages itself unless the graphics are set to classic.

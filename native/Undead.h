@@ -13,8 +13,9 @@ constexpr float deadSlamAt[] = {deadCardAt + .1f, deadCardAt + .27f, deadCardAt 
 
 // Grave hands: each marks the ground under the ninja for graveLead, then reaches graveTall up for graveHold.
 constexpr float graveLead = .75f, graveHold = .32f, graveSink = .3f, graveTall = 74, graveHalf = 17;
-// Ghost steps: he fades, comes back beside the ninja, and cuts. The last one leaves him stunned.
-constexpr float fadeTime = .22f, goneTime = .42f, hewTime = .16f, stepReach = 92;
+// Ghost steps: he fades, comes back beside the ninja, and cuts. Only the blade hurts then, not he himself. The last one
+// leaves him stunned.
+constexpr float fadeTime = .22f, goneTime = .42f, hewTime = .16f, stepReach = 80;
 inline float hewAt(bool dire) { return dire ? .78f : .87f; }
 inline float stepTime(bool dire) { return dire ? 1.02f : 1.16f; }
 // Reaping: waves that run out to both sides. Those on the ground are lowTop high. Tall ones begin where a crouching
@@ -340,7 +341,8 @@ inline void Run::deadKing(Enemy &b)
         {
             b.x = bound(b.x + b.dir * 290 * dt, 50, 590);
             const float ahead = (x - b.x) * b.dir;
-            if (ahead > -10 && ahead < 132 && y > b.y - 140)
+            // A dash through him gets away from the blade, also with a wall behind the ninja.
+            if (ahead > 4 && ahead < 132 && y > b.y - 140)
                 hurt();
         }
         if (spellAge >= start + stepTime(dire))
@@ -540,16 +542,16 @@ inline void Run::graveyard(float offset)
         // The jaw hangs lower the longer it draws breath.
         const float gape = t > floodAt ? 1 - .8f * bound((t - floodAt - floodTime) * 3, 0, 1) : bound((t - breathAt) / 1.2f, 0, 1);
         const float shiver = t > breathAt && t < floodAt + floodTime ? rounded(1.5f * sine(world * 70)) : 0.f;
-        sprite(Glow, middle - 240, 30 + sink, 480, 320, 0, 0x2fd06a, .8f);
-        sprite(GiantChest, middle - 240, ground - 130 + sink, 480, 180, 0, 0xa8c8b8, 1, hauntSheet);
+        sprite(Glow, middle - 240, 30 + sink, 480, 320, 0, 0x2fd06a, .35f);
+        sprite(GiantChest, middle - 240, ground - 130 + sink, 480, 180, 0, 0x56786c, 1, hauntSheet);
         const float k = .36f, w = GiantSkull.w * k, h = GiantSkull.h * k, jawW = GiantJaw.w * k;
-        sprite(GiantJaw, middle - jawW / 2 + shiver, skullY + .22f * 195 * k + 6 + 30 * gape, jawW, GiantJaw.h * k, 0, 0xc8e8d0, 1, hauntSheet);
+        sprite(GiantJaw, middle - jawW / 2 + shiver, skullY + .22f * 195 * k + 6 + 30 * gape, jawW, GiantJaw.h * k, 0, 0x7c9c8a, 1, hauntSheet);
         if (gape > 0)
             sprite(Glow, middle - 50 - 30 * gape, skullY + 78 - 30 * gape, 100 + 60 * gape, 60 + 60 * gape, 0, paleGhost, gape);
-        sprite(GiantSkull, middle - w / 2 + shiver, skullY - 1.85f * 195 * k, w, h, 0, 0xffffff, 1, hauntSheet);
+        sprite(GiantSkull, middle - w / 2 + shiver, skullY - 1.85f * 195 * k, w, h, 0, 0x94b4a0, 1, hauntSheet);
         for (int side = -1; side <= 1; side += 2)
         {
-            const float ex = middle + side * 28 + shiver, ey = skullY + 23, size = 34 + 5 * sine(world * 9 + side) + 14 * gape;
+            const float ex = middle + side * 28 + shiver, ey = skullY + 23, size = 12 + 2 * sine(world * 9 + side) + 6 * gape;
             sprite(Glow, ex - size, ey - size, size * 2, size * 2, 0, ghost);
             ghostFire(ex + 1, ey + 9, 20 + 8 * gape, 30 + 16 * gape, side + 2);
             sprite(Glint, ex - 8, ey - 8, 16, 16, world * 2, paleGhost);
@@ -608,7 +610,7 @@ inline void Run::deadKingArt(const Enemy &v, float a, float b)
     };
     if (here > .02f)
     {
-        sprite(Glow, a - 110, b - 158, 220, 220, 0, ghost, here);
+        sprite(Glow, a - 110, b - 158, 220, 220, 0, ghost, .6f * here);
         const float swell = roar > 0 ? 1.8f : dire ? 1.3f : 1;
         for (int j = 0; j < 11; ++j)
             ghostFire(a + (j - 5) * 11, b + 4 + hover, 34, (52 + j * 17 % 30 - mag(float(j - 5)) * 7) * swell, j, (dire ? .7f : .5f) * here, (j - 5) * .05f);
@@ -645,7 +647,7 @@ inline void Run::deadKingArt(const Enemy &v, float a, float b)
     for (int i = 0; i < 2 && stare > .05f; ++i)
     {
         const float ex = a - v.dir * (((i ? -9 : -30.5f) + gazes[pose].x) * .5f), ey = b + ((i ? -181 : -178) + gazes[pose].y) * .5f;
-        const float size = (here < .99f || roar > 0 ? 34.f : 20.f) + 3 * sine(world * 11 + i);
+        const float size = (here < .99f || roar > 0 ? 26.f : 11.f) + 2 * sine(world * 11 + i);
         sprite(Glow, ex - size / 2, ey - size / 2, size, size, 0, ghost, stare);
         if (v.stun <= 0)
             ghostFire(ex - v.dir * 2, ey + 2, 7, 14, i + 3, .8f * stare, -v.dir * .5f);
