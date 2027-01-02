@@ -1069,6 +1069,9 @@ inline void Run::scene()
     for (int i = worldQuad; i < count; ++i)
         list[i].y += viewDrop() + jolt;
     hudQuad = count;
+    // The high scores cover the stage and have no room for its panels.
+    if (mode == Scores)
+        return;
     if (entrance > 0)
     {
         title();
@@ -1177,7 +1180,7 @@ inline void Run::overlay()
               : mode == Won ? "THE CURSE IS BROKEN"
                             : names[stage + 1],
               320, 186, 1, ivory);
-        button(230, 213, mode == Dead ? "RETRY" : mode == Won ? "TITLE" : "CONTINUE");
+        button(230, 213, mode == Dead ? "RETRY" : "CONTINUE");
     }
 }
 inline void Run::devPanel()
@@ -1214,7 +1217,7 @@ inline void Run::render()
     if (!onTitle())
         scene();
     overlay();
-    for (int i = mode == Title || mode == Instructions || (entrance > 0 && mode == Running) ? 2 : 0; i < 2; ++i)
+    for (int i = mode == Title || mode == Instructions || mode == Scores || (entrance > 0 && mode == Running) ? 2 : 0; i < 2; ++i)
     {
         float a = 564.f + i * 35;
         box(a, 10, 29, 25, inside(a, 10, 29, 25) ? 0x35518c : navy, .94f);

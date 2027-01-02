@@ -3,14 +3,14 @@ extends Node2D
 
 # Draws the title screen with its menu, the controls screen, and the cut that opens the first stage.
 # The rules of the menu are in native/Run.h. Everything here is drawn at the window's own resolution.
-enum { PLAY, CONTROLS, GRAPHICS, QUIT, ROWS }
+enum { PLAY, SCORES, CONTROLS, GRAPHICS, QUIT, ROWS }
 const SIZE := Vector2(640, 360)
 # The title picture is measured in pixels of tools/title/Title.png. The layers made from it are twice as large.
 const ART := 640.0 / 1672.0
 # The layers are a little larger than the screen, so their edges stay out of sight when they move.
 const OVERSCAN := 1.035
 # Where the rows are. These match titleX, titleY, titleW and titlePitch in native/Run.h.
-const ROW := Rect2(34, 212, 226, 28)
+const ROW := Rect2(34, 212, 226, 24)
 # The two corner buttons, as in Run::menu.
 const SOUND_BUTTON := Rect2(564, 10, 29, 25)
 const SCREEN_BUTTON := Rect2(599, 10, 29, 25)
@@ -59,6 +59,8 @@ const TIPS: Array[String] = [
 
 var showing := false
 var reading := false
+# Whether the high scores are open in front of it.
+var covered := false
 var choice := 0
 var muted := false
 var pad := 0
@@ -67,7 +69,7 @@ var clock := 0.0
 var age := 0.0
 var page := 0.0
 var bar := 0.0
-var lit: Array[float] = [1.0, 0.0, 0.0, 0.0]
+var lit: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0]
 var lean := Vector2.ZERO
 var mouse := Vector2(-99, -99)
 var commands := PackedFloat32Array()
@@ -203,9 +205,9 @@ func show_frame(info: PackedFloat32Array, next: PackedFloat32Array, pointer: Vec
 	page = move_toward(page, 1.0 if reading else 0.0, delta * 7.0) if showing or reading else 0.0
 	visible = showing or reading or cut > 0.0
 	picture.visible = showing
-	menu.visible = showing
+	menu.visible = showing and not covered
 	for word in words:
-		word.visible = showing
+		word.visible = showing and not covered
 	if not visible:
 		return
 	clock += delta
@@ -243,7 +245,7 @@ func move_picture(delta: float) -> void:
 	for i in words.size():
 		var t: float = (age - WORDS[i][2]) / 0.22
 		var word := words[i]
-		word.visible = t > 0.0
+		word.visible = t > 0.0 and not covered
 		word.modulate.a = clampf(t * 2.0, 0.0, 1.0) * (1.0 - page)
 		word.scale = Vector2.ONE * WORD_SCALE * (1.0 + 0.9 * pow(1.0 - clampf(t, 0.0, 1.0), 2.0))
 		# Each word that lands shakes those before it a little.
@@ -304,7 +306,7 @@ func arrow(item: CanvasItem, at: Vector2, way: float, color: Color) -> void:
 func paint_menu(item: CanvasItem) -> void:
 	var delta := get_process_delta_time()
 	item.draw_texture_rect(shade, Rect2(0, 0, 350, 360), false, Color(1, 1, 1, ease_out(age / 0.8)))
-	var labels: Array[String] = ["START GAME", "CONTROLS", "GRAPHICS", "QUIT"]
+	var labels: Array[String] = ["START GAME", "HIGH SCORES", "CONTROLS", "GRAPHICS", "QUIT"]
 	bar = lerpf(bar, float(choice), 1.0 - exp(-delta * 22.0))
 	var opening := ease_out((age - LANDED) / 0.35)
 	if opening > 0.0:
@@ -315,8 +317,8 @@ func paint_menu(item: CanvasItem) -> void:
 		if t <= 0.0:
 			continue
 		var glow := lit[i]
-		var at := Vector2(ROW.position.x + 18 + glow * 7 - (1.0 - t) * 50, ROW.position.y + i * ROW.size.y + 20.3)
-		var size := 16.5 + glow * 1.5
+		var at := Vector2(ROW.position.x + 18 + glow * 7 - (1.0 - t) * 50, ROW.position.y + i * ROW.size.y + 17.6)
+		var size := 15.5 + glow * 1.5
 		words_at(item, HEAVY, labels[i], at + Vector2(0.8, 1.2), size, Color(NAVY, 0.7 * t))
 		words_at(item, HEAVY, labels[i], at, size, Color(PALE.lerp(IVORY, glow), t))
 		if i == GRAPHICS:
@@ -340,8 +342,8 @@ func paint_menu(item: CanvasItem) -> void:
 func paint_blade(item: CanvasItem, y: float, grown: float) -> void:
 	var left := ROW.position.x
 	var right := left + (ROW.size.x + 14) * grown
-	var top := y + 2.0
-	var low := y + 26.0
+	var top := y + 1.5
+	var low := y + 22.5
 	shape(item, PackedVector2Array([Vector2(left + 7, top + 2.5), Vector2(right, top + 2.5), Vector2(right - 20, low + 2.5), Vector2(left + 1, low + 2.5)]), Color(0.27, 0.01, 0.12, 0.9))
 	item.draw_polygon(PackedVector2Array([Vector2(left + 6, top), Vector2(right, top), Vector2(right - 20, low), Vector2(left, low)]),
 		PackedColorArray([Color(1.0, 0.3, 0.2), Color(0.98, 0.16, 0.24), Color(0.8, 0.03, 0.18), Color(0.94, 0.06, 0.2)]))
@@ -351,7 +353,7 @@ func paint_blade(item: CanvasItem, y: float, grown: float) -> void:
 	slab(item, Rect2(left - 7, top, 4, low - top), IVORY)
 	var star := PackedVector2Array()
 	for i in 8:
-		star.append(Vector2(left + 13, y + 14) + Vector2.from_angle(clock * 1.6 + i * PI / 4.0) * (6.0 if i % 2 == 0 else 2.1))
+		star.append(Vector2(left + 13, y + 12) + Vector2.from_angle(clock * 1.6 + i * PI / 4.0) * (6.0 if i % 2 == 0 else 2.1))
 	shape(item, star, Color(IVORY, grown))
 
 func paint_corner(item: CanvasItem) -> void:
@@ -425,7 +427,7 @@ func paint_over(item: CanvasItem) -> void:
 		item.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(NAVY, 1.0 - age / 0.6))
 	if page > 0.0:
 		paint_controls(item)
-	if showing or reading:
+	if (showing or reading) and not covered:
 		paint_corner(item)
 	if showing:
 		item.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

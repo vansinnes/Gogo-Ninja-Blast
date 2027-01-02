@@ -28,6 +28,8 @@ protected:
         ClassDB::bind_method(D_METHOD("sound_flags"), &BlastCanvas::sound_flags);
         ClassDB::bind_method(D_METHOD("wants_fullscreen"), &BlastCanvas::wants_fullscreen);
         ClassDB::bind_method(D_METHOD("menu_info"), &BlastCanvas::menu_info);
+        ClassDB::bind_method(D_METHOD("run_info"), &BlastCanvas::run_info);
+        ClassDB::bind_method(D_METHOD("close_scores"), &BlastCanvas::close_scores);
         ClassDB::bind_method(D_METHOD("take_request"), &BlastCanvas::take_request);
     }
 
@@ -71,6 +73,17 @@ public:
                               float(game.muted)};
         return pack(info, 4);
     }
+
+    // For score_view.gd: whether the high scores follow a victory, and the run's score, kills, falls and seconds.
+    PackedFloat32Array run_info() const
+    {
+        const float info[] = {float(game.prev == blast::Won), float(game.score), float(game.kills), float(game.deaths),
+                              game.elapsed};
+        return pack(info, 5);
+    }
+
+    // Goes from the high scores to the title screen.
+    void close_scores() { game.closeScores(); }
 
     // What the menus ask for, as in blast::Request. Asking for it clears it.
     int take_request()

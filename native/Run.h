@@ -95,7 +95,8 @@ enum Mode
     Paused,
     Dead,
     Cleared,
-    Won
+    Won,
+    Scores // the list of high scores, which score_view.gd runs
 };
 enum Cue
 {
@@ -304,12 +305,13 @@ constexpr float devX = 222, devW = 196, devH = 20;
 enum TitleRow
 {
     PlayRow,
+    ScoresRow,
     ControlsRow,
     GraphicsRow,
     QuitRow,
     titleRows
 };
-constexpr float titleX = 34, titleY = 212, titleW = 226, titlePitch = 28;
+constexpr float titleX = 34, titleY = 212, titleW = 226, titlePitch = 24;
 // What the menus ask of Godot, which carries it out.
 enum Request
 {
@@ -661,10 +663,10 @@ struct Run
         load(first);
         sound(Menu);
     }
-    // The title screen is up, or the controls over it.
+    // The title screen is up, or the controls or high scores over it.
     bool onTitle() const
     {
-        return mode == Title || (mode == Instructions && prev == Title);
+        return mode == Title || ((mode == Instructions || mode == Scores) && prev == Title);
     }
     bool inside(float a, float b, float w, float h) const
     {
@@ -775,10 +777,20 @@ struct Run
                 mode = Instructions;
                 sound(Menu);
             }
+            else if (pick && choice == ScoresRow)
+            {
+                prev = Title;
+                mode = Scores;
+                sound(Menu);
+            }
             else if (pick && choice == QuitRow)
                 request = Quit;
             else if (pick)
                 start();
+        }
+        else if (mode == Scores)
+        {
+            // score_view.gd takes the name and calls closeScores().
         }
         else if (mode == Instructions)
         {
@@ -843,13 +855,22 @@ struct Run
                 load(stage + 1);
             else
             {
-                mode = Title;
-                choice = 0;
+                prev = Won;
+                mode = Scores;
             }
             sound(Menu);
         }
         lastMx = mx;
         lastMy = my;
+    }
+    void closeScores()
+    {
+        if (mode != Scores)
+            return;
+        mode = Title;
+        choice = prev == Title ? ScoresRow : 0;
+        clickBlocked = (held & Cut) != 0;
+        sound(Menu);
     }
     void fail()
     {
