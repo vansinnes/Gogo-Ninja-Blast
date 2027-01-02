@@ -27,6 +27,8 @@ protected:
         ClassDB::bind_method(D_METHOD("set_pad", "kind", "aim"), &BlastCanvas::set_pad);
         ClassDB::bind_method(D_METHOD("sound_flags"), &BlastCanvas::sound_flags);
         ClassDB::bind_method(D_METHOD("wants_fullscreen"), &BlastCanvas::wants_fullscreen);
+        ClassDB::bind_method(D_METHOD("menu_info"), &BlastCanvas::menu_info);
+        ClassDB::bind_method(D_METHOD("take_request"), &BlastCanvas::take_request);
     }
 
 public:
@@ -58,6 +60,23 @@ public:
         const bool requested = game.fullscreen;
         game.fullscreen = false;
         return requested;
+    }
+
+    // For title_view.gd: whether the title is on screen, whether the controls are, the chosen row, and
+    // whether the sound is off.
+    PackedFloat32Array menu_info() const
+    {
+        const float info[] = {float(game.onTitle()), float(game.mode == blast::Instructions), float(game.choice),
+                              float(game.muted)};
+        return pack(info, 4);
+    }
+
+    // What the menus ask for, as in blast::Request. Asking for it clears it.
+    int take_request()
+    {
+        const int asked = game.request;
+        game.request = blast::NoRequest;
+        return asked;
     }
 
     static PackedFloat32Array pack(const float* values, int n)

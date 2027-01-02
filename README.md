@@ -12,17 +12,17 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | P or Escape | Menu (Start) | Pause |
 | H | View (Back) | Controls |
 | M / F | | Sound / fullscreen |
-| G | | Graphics: classic, light or full |
+| G | Graphics in the title menu | Graphics: classic, light or full |
 
 Plug in a controller at any time and press a button. The game uses whatever you touched last, so there is nothing to set. Buttons go by their place, so A is Cross on a PlayStation controller and B on a Nintendo one, and the Controls screen shows the names for yours. Leave the right stick alone and he slashes the way he moves or looks, or up, or down in the air. In menus, pick with the left stick or D-pad, confirm with A and go back with B. The game pauses if the controller disconnects.
 
-**G** works at any time, and the game remembers your choice:
+**G** works at any time, and the title menu has the same setting. The game remembers your choice:
 
 - **Full** draws everything. The game starts with it.
 - **Light** keeps the lighting, but draws the stages in larger pixels and without light shafts. This is far less work for the graphics card.
 - **Classic** draws the plain sprites, without any shaders. Pick it if the game is slow or looks wrong.
 
-Until you choose with G, the game goes down one step by itself when it stays under 40 frames a second for a few seconds. That lasts until you close it.
+Until you choose one, the game goes down one step by itself when it stays under 40 frames a second for a few seconds. That lasts until you close it.
 
 Press **§** (the key left of 1) for the hidden dev menu, which pauses the game. Use the mouse, or the arrow keys and Enter. It is always closed, with everything at its default, when the game starts.
 
@@ -80,7 +80,9 @@ The stages themselves are alive:
 
 The lightning is in `native/Lightning.h`, the collapsing roofs in `native/Crumble.h` and the lanterns in `native/Lanterns.h`. The `flaws` and `lanternPosts` tables there say where the weak roofs and the lanterns are. `tools/draw_living.py` paints `art/Living.png` and makes the sounds `audio/Cue20.wav` to `Cue24.wav`.
 
-`main.gd` draws the title screen and the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
+`title_view.gd` draws the title screen, its menu, the controls screen and the cut that opens the first stage, all at the window's resolution. The title picture is four layers with their own shaders, and the scarf, mist, moonlight and sword move in those. `Run::menu` in `native/Run.h` holds the rules of the menu. `tools/draw_title.py` makes the layers and the logo from `tools/title/Title.png`. The typeface is Chakra Petch, under the licence in `fonts`.
+
+`main.gd` draws the classic graphics straight from that list. For light and full graphics, `stage_view.gd` draws the stages in layers:
 
 1. It draws the scenery and the fighters into two off-screen pictures, and draws small pictures of the lights, the marks left on walls and the light shafts. Full graphics use the window's resolution, and light graphics use 640 by 360.
 2. Shaders combine these on screen, from back to front: backdrop, glows, scenery, fighters, water, mist, light shafts and the final colours. Particles drift in between.
@@ -98,6 +100,7 @@ Everything is 2D. The shaders work out depth, normals and materials from the pix
 | `shaders/grass.gdshader` and `wind.gdshaderinc` | Wind in the grass |
 | `shaders/drift.gdshader` and `flake.gdshader` | Movement and look of the petals, leaves, embers and sparks |
 | `shaders/finish.gdshader` | Bloom, tone mapping and colour grading |
+| `shaders/title_*.gdshader` and `title.gdshaderinc` | The sky, city, ninja and logo of the title screen |
 | `shaders/scene.gdshaderinc` and `noise.gdshaderinc` | Code that the shaders share |
 | `art/Living.png` | Lightning bolts, lanterns and their posts, cracks and rubble |
 | `art/Storm.png` | The Oni King's arrows, fire, cutline and roar |

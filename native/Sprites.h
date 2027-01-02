@@ -2,16 +2,11 @@
 namespace blast { struct Tile {int x,y,w,h;};
 inline constexpr Tile White = {0,0,4,4};
 inline constexpr Tile Alphabet = {6,0,672,9};
-inline constexpr Tile LogoGOGO = {680,0,172,66};
-inline constexpr Tile LogoNINJA = {854,0,333,117};
-inline constexpr Tile LogoBLAST = {1189,0,321,96};
 inline constexpr Tile Play = {1512,0,179,31};
 inline constexpr Tile Select = {1693,0,179,31};
 inline constexpr Tile Sub = {0,119,179,31};
 inline constexpr Tile Focus = {181,119,179,31};
 inline constexpr Tile Star = {362,119,21,21};
-inline constexpr Tile Triangle = {385,119,13,13};
-inline constexpr Tile Pad = {400,119,19,13};
 inline constexpr Tile Audio = {421,119,15,13};
 inline constexpr Tile Expand = {438,119,15,13};
 inline constexpr Tile Heart = {455,119,15,15};

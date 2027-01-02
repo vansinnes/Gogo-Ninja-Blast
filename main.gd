@@ -14,9 +14,11 @@ const ENTRANCE_FLAG := 1 << 28
 # The long sounds of the boss's entrance, which stop when it is skipped.
 const ENTRANCE_SOUNDS: Array[int] = [16, 17, 18, 19]
 const COMMAND_SIZE := 12
+# What the menus ask for, shared with the simulation's Request enum.
+enum { NO_REQUEST, NEXT_GRAPHICS, PREVIOUS_GRAPHICS, QUIT_GAME }
 const ART: Array[Texture2D] = [
 	preload("res://art/Sprites.png"),
-	preload("res://art/Title.png"),
+	null, # The title screen has its own pictures, in title_view.gd.
 	preload("res://art/Worlds.png"),
 	preload("res://art/Temple.png"),
 	preload("res://art/Enemies.png"),
@@ -29,7 +31,7 @@ const ART: Array[Texture2D] = [
 const KEYS := {
 	KEY_A: 1, KEY_LEFT: 1,
 	KEY_D: 2, KEY_RIGHT: 2,
-	KEY_SPACE: 4, KEY_W: 4, KEY_UP: 2052,
+	KEY_SPACE: 4, KEY_W: 2052, KEY_UP: 2052,
 	KEY_SHIFT: 16,
 	KEY_ENTER: 32, KEY_KP_ENTER: 32,
 	KEY_P: PAUSE, KEY_ESCAPE: PAUSE,
@@ -61,6 +63,7 @@ var pad := NO_PAD
 var pad_device := -1
 var pad_aim := Vector2.ZERO
 var stage_view: StageView
+var title_view: TitleView
 var commands := PackedFloat32Array()
 var down := {}
 var pressed := 0
@@ -75,7 +78,7 @@ func _ready() -> void:
 		push_error("GoGo Ninja Blast needs the bundled GDExtension for a 64-bit Windows or Linux editor.")
 		return
 	var extension = ClassDB.instantiate("BlastCanvas")
-	if extension == null or not extension.has_method("set_pad"):
+	if extension == null or not extension.has_method("menu_info"):
 		if is_instance_valid(extension):
 			extension.free()
 		push_error("GoGo Ninja Blast could not initialize its game library. Open the complete updated project folder.")
@@ -86,6 +89,10 @@ func _ready() -> void:
 	stage_view = StageView.new()
 	stage_view.sheets = ART
 	add_child(stage_view)
+	title_view = TitleView.new()
+	title_view.sheets = ART
+	title_view.toast = stage_view.paint_toast
+	add_child(title_view)
 
 	var track := preload("res://audio/Chase.wav").duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -226,7 +233,22 @@ func _process(delta: float) -> void:
 	var mouse := get_local_mouse_position() if pad == NO_PAD else Vector2(-99, -99)
 	mode = canvas.advance(delta, held, pressed, mouse)
 	commands = canvas.frame_commands()
-	stage_view.show_frame(canvas, commands, delta)
+	var menu: PackedFloat32Array = canvas.menu_info()
+	# The controls screen is drawn at the window's resolution, even over a stage that is not.
+	stage_view.show_frame(canvas, commands, delta, menu[1] > 0.0)
+	match canvas.take_request():
+		NEXT_GRAPHICS:
+			stage_view.next_quality()
+			# The menu shows the new setting itself.
+			stage_view.toast = 0.0
+		PREVIOUS_GRAPHICS:
+			stage_view.next_quality(-1)
+			stage_view.toast = 0.0
+		QUIT_GAME:
+			get_tree().quit()
+	title_view.pad = pad
+	title_view.graphics = StageView.QUALITY_NAMES[stage_view.quality].get_slice(" ", 1)
+	title_view.show_frame(menu, commands, mouse, mode == RUNNING, delta)
 	queue_redraw()
 	pressed = 0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if (mode == RUNNING or pad != NO_PAD) and focused else Input.MOUSE_MODE_VISIBLE
@@ -257,6 +279,6 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# The stage view draws the stages itself unless the graphics are set to classic.
-	if not stage_view.visible:
+	if not stage_view.visible and not title_view.showing:
 		StageView.paint(self, ART, commands, 0, commands.size() / COMMAND_SIZE)
 		stage_view.paint_toast(self)
