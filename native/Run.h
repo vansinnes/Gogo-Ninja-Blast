@@ -278,6 +278,7 @@ struct Enemy
     float flash = 0, attack = 0, target = 0, vault = 0, launch = 0;
     int pattern = 0;
     float stun = 0, wait = 0;
+    float drop = 0; // seconds since the roof went from under him
 };
 struct Shot
 {
@@ -762,7 +763,7 @@ struct Run
         for (int i = 0; i < np; ++i)
         {
             const auto &q = plats[i];
-            if (a > q.x && a < q.x + q.w && b > q.top(a) && (q.type != 3 || b < q.y + 35))
+            if (a > q.x && a < q.x + q.w && b > q.top(a) && (q.type != 3 || b < q.y + 35) && !fallen(i, a))
                 return true;
         }
         return false;
@@ -778,6 +779,7 @@ struct Run
     void brute(Enemy &b, const Platform &q, float dx, float dy)
     {
         float a = q.x + (q.type == 1 || q.type == 4 ? 100 : 30), z = q.x + q.w - 30;
+        footholds(b, a, z);
         b.launch = 0; // 1 while walking
         if (b.attack > 0)
         {
@@ -847,6 +849,8 @@ struct Run
         {
             b.vault = high(0, b.vault - dt);
             float u = 1 - b.vault / glide, land = plats[b.pattern].top(b.target);
+            // He steers clear of a roof that gives way while he is in the air.
+            b.target += bound(footing(b.pattern, b.target) - b.target, -150 * dt, 150 * dt);
             b.x = b.launch + (b.target - b.launch) * u;
             b.y = b.base + (land - b.base) * u - 70 * 4 * u * (1 - u);
             if (b.vault <= 0)
@@ -877,7 +881,7 @@ struct Run
             if (k || (mag(b.target - b.x) < 240 && mag(q.y - b.y) < 130))
                 break;
         }
-        b.target = bound(b.target, b.x - 240, b.x + 240);
+        b.target = footing(b.pattern, bound(b.target, b.x - 240, b.x + 240));
         b.launch = b.x;
         b.base = b.y;
         b.vault = glide;
@@ -1301,7 +1305,7 @@ struct Run
         for (int i = 0; i < ne; ++i)
         {
             auto &b = enemies[i];
-            if (!b.hp || (b.kind != Demon && mag(b.x - x) > 490))
+            if (!b.hp || b.drop > 0 || (b.kind != Demon && mag(b.x - x) > 490))
                 continue;
             float dx = b.x - x, dy = b.y - y, cy = b.y - (b.kind == Demon ? 44 : b.kind == Flyer ? 15
                                                              : b.kind == Drone ? 22
@@ -1360,6 +1364,7 @@ struct Run
                 float a = q.x + 16, z = q.x + q.w - 16;
                 if (q.type == 1 || q.type == 4)
                     a = q.x + 85;
+                footholds(b, a, z);
                 if (b.attack > 0)
                 {
                     b.attack -= dt;
@@ -1574,7 +1579,7 @@ struct Run
         for (int i = 0; i < np; ++i)
         {
             auto q = plats[i];
-            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6)
+            if (q.timer > .68f || x < q.x - 6 || x > q.x + q.w + 6 || fallen(i, x))
                 continue;
             // Compare with the surface under the previous position so stairs can be climbed at any speed.
             const float top = q.top(x), before = q.top(lastX);
@@ -1621,7 +1626,7 @@ struct Run
         {
             // God mode survives a fall by going back to the last solid ground.
             const auto &q = plats[floorId = safeFloor];
-            x = q.x + q.w / 2;
+            x = footing(safeFloor, q.x + q.w / 2);
             y = q.top(x);
             vx = vy = dash = 0;
             sound(Checkpoint);
@@ -1803,6 +1808,14 @@ struct Run
     void crumble();
     void crumbleBack(float offset);
     void crumbleFront(float offset);
+    // What a collapsing roof means for everyone on it: whether it is open at px, where the floor is (1000 for
+    // none), the nearest place to px that stays up, and the limits for an enemy who walks between a and z.
+    bool fallen(int plat, float px) const;
+    float floorAt(float px) const;
+    float footing(int plat, float px) const;
+    void footholds(const Enemy &b, float &a, float &z) const;
+    void uproot(int plat, float middle, float &a, float &b, float &lean) const;
+    template <class Draw> void stretches(int plat, float from, float to, Draw draw) const;
     void setLanterns();
     void swingLanterns();
     void lanternsBack(float offset);

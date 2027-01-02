@@ -63,7 +63,6 @@ inline void Run::button(int a, int b, const char *str, bool active, int icon)
         sprite(icon == 1 ? Triangle : Pad, float(a + (icon == 1 ? 26 : 24)), float(b + 7));
     label(str, float(a + (icon ? 102 : 90)), float(b + 7), 2, ivory);
 }
-constexpr int templeSheet = 3;
 struct Prop
 {
     int strip;
@@ -111,10 +110,13 @@ inline void Run::templeDecor(float offset)
     for (const auto &p : templeProps)
     {
         const float w = rounded(p.art.w * p.scale), h = rounded(p.art.h * p.scale);
-        const float a = plats[p.strip].x + p.x - offset, b = plats[p.strip].y + 2 - h;
+        float a = plats[p.strip].x + p.x - offset, b = plats[p.strip].y + 2 - h, lean = 0;
         if (a + w < -60 || a > 700)
             continue;
-        sprite(p.art, a, b, w, h, 0, 0xffffff, 1, templeSheet);
+        uproot(p.strip, p.x + w / 2, a, b, lean);
+        if (b > 364)
+            continue;
+        sprite(p.art, a, b, w, h, lean, 0xffffff, 1, templeSheet);
         if (p.art.y == temple::Stone.y && p.art.x == temple::Stone.x)
             sprite(Glow, a + w / 2 - 34, b + h * .39f - 34, 68, 68, 0, amber, .42f + .05f * sine(world * 5 + p.x));
         if (p.art.y == temple::Gallery.y && p.art.x == temple::Gallery.x)
@@ -186,16 +188,19 @@ inline void Run::templeGround(const Platform &q, int i, float offset)
     else
     {
         const float inset = q.type == 6 ? 5.f : 0.f;
-        masonry(a + inset, b + 14, q.w - 2 * inset, 366 - b, offset);
-        shade(a + inset, b + 14, q.w - 2 * inset);
+        stretches(i, inset, q.w - inset, [&](float from, float to) {
+            masonry(a + from, b + 14, to - from, 366 - b, offset);
+            shade(a + from, b + 14, to - from);
+        });
         if (i && plats[i - 1].type != 5)
             box(a + inset - 1, b + 14, 2, 366 - b, navy);
         if (i + 1 < np && plats[i + 1].type != 5)
             box(a + q.w - inset - 1, b + 14, 2, 366 - b, navy);
-        coping(a, b, q.w);
+        stretches(i, 0, q.w, [&](float from, float to) { coping(a + from, b, to - from); });
         if (q.type != 6)
             for (float j = 60; j < q.w - 40; j += 148)
-                sprite(temple::Leaves, a + j, b - 8, 26, 13, 0, 0xffffff, 1, templeSheet);
+                if (!fallen(i, q.x + j) && !fallen(i, q.x + j + 26))
+                    sprite(temple::Leaves, a + j, b - 8, 26, 13, 0, 0xffffff, 1, templeSheet);
     }
 }
 constexpr int bossSheet = 5;
@@ -738,19 +743,26 @@ inline void Run::scene()
             templeGround(q, i, offset);
         // The arena floor continues past the screen, so shaking never shows its ends.
         const int spare = stage == EclipseShrine && !i ? 96 : 0;
-        for (int j = -spare; stage != MoonGate && j < q.w + spare; j += 96)
-        {
-            Tile part = tile;
-            part.w = int(low(q.w + spare - j, 96));
-            sprite(part, a + j, b);
-            if (q.type != 3 && b + part.h < 360)
+        stretches(i, float(-spare), q.w + spare, [&](float from, float to) {
+            for (float j = float(-spare); stage != MoonGate && j < to; j += 96)
             {
-                part.y += 114;
-                part.h = 46;
-                for (float yy = b + 160; yy < 360; yy += 46)
-                    sprite(part, a + j, yy);
+                // Only the part of this piece of wall that still stands.
+                const float left = high(j, from), right = low(j + 96, to);
+                if (left >= right)
+                    continue;
+                Tile part = tile;
+                part.x += int(left - j);
+                part.w = int(right - left);
+                sprite(part, a + left, b);
+                if (q.type != 3 && b + part.h < 360)
+                {
+                    part.y += 114;
+                    part.h = 46;
+                    for (float yy = b + 160; yy < 360; yy += 46)
+                        sprite(part, a + left, yy);
+                }
             }
-        }
+        });
         if (q.type == 3 && stage == JadeFalls)
         {
             for (int j = 0; j < 3; ++j)
