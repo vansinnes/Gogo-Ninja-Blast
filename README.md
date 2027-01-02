@@ -6,8 +6,8 @@ Import `project.godot` in the standard 64-bit Godot 4.5 or later editor and pres
 | --- | --- | --- |
 | A / D or arrow keys | Left stick or D-pad | Move |
 | Space or W | A or LB | Jump / double jump |
-| Move into a wall in the air, then Space | Left stick, then A | Climb, slide and wall jump |
-| Mouse and left click | Right stick, and X, RB or RT | Aim and slash. Hold to chain slashes |
+| Move into a wall in the air, then Space | Left stick, then A | Hold on, slide and wall jump |
+| Mouse and left click | Right stick, and X, RB or RT | Aim and slash. Hold to keep slashing |
 | Right click | Y | Tornado, when the ULT gauge is full |
 | S or Down | Down | Crouch. Move while crouched to sneak |
 | Shift | B or LT | Dash |
@@ -33,11 +33,11 @@ Press **§** (the key left of 1) for the hidden dev menu, which pauses the game.
 - **Music**: turns only the music off.
 - **Go to level**: starts a new run at any of the five stages.
 
-The ninja carries his katana in a scabbard behind his back. Every slash is one motion: he pulls it over his shoulder and cuts through your aim. A double jump is a set of two front flips, and you can slash or dash out of it.
+The ninja carries his katana in a scabbard behind his back. Every slash is one motion: he pulls it over his shoulder and cuts through your aim. A rest of 0.2 seconds follows each slash, so make them count. A double jump is a set of two front flips, and you can slash or dash out of it.
 
-**The tornado** is his ultimate. Every kill fills an eighth of the ULT gauge, crows included, and right click spends a full one. For 2 seconds he spins inside a tornado of lightning that strikes everything around him, ten times over, and each hit does 50% more damage than a slash. It cuts stars, crows and lanterns too. He can walk in it, but not jump, dash or climb, and nothing can hurt him except a fall. The gauge carries over to the next stage. After a fall it is as full as it was at the checkpoint.
+**The tornado** is his ultimate. Every kill fills an eighth of the ULT gauge, crows included, and right click spends a full one. For 2 seconds he spins inside a tornado of lightning that strikes everything around him, ten times over, and each hit does 50% more damage than a slash. It cuts stars, crows and lanterns too. He can walk in it, but not jump, dash or hold on to walls, and nothing can hurt him except a fall. The gauge carries over to the next stage. After a fall it is as full as it was at the checkpoint.
 
-Walls are solid, and he can climb them. Move into one in the air and he runs a little way up it, then slides down with his katana in the wall. Jump kicks him off to the other side, and steering away or a dash lets go. Hold down to slide faster. A wall helps only once: to run up again, or for a full kick, he has to reach another wall or the ground. So kick from wall to wall. Each of the first four stages has two climbs like that, with gems on the way. In Jade Falls and Ember Keep some of the walls have thorns, which are deadly.
+Walls are solid, and he can hold on to them. Move into one in the air and he grabs it, hangs there for a moment, and then slides down with his katana in the wall. He cannot run up it. Jump kicks him off to the other side, and steering away or a dash lets go. Hold down to slide faster. A wall helps only once: to hang on again, or for a full kick, he has to reach another wall or the ground. So kick from wall to wall. Each of the first four stages has two climbs like that, with gems on the way. In Jade Falls and Ember Keep some of the walls have thorns, which are deadly.
 
 One hit is fatal, and you return to the last checkpoint. Crouching ducks the stars, rockets and fliers that pass at head height, but not lasers or enemies on the ground. Every 8 gems are worth 200 bonus points.
 

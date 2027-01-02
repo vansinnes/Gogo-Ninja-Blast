@@ -34,8 +34,8 @@ inline constexpr Thorn thorns[] = {
     // Jade Falls
     {JadeFalls, 19, 1, 76, 104}, {JadeFalls, 20, 1, -180, -152},
     // Ember Keep
-    {EmberKeep, 10, 1, 62, 100}, {EmberKeep, 10, -1, -30, -2}, {EmberKeep, 23, 1, 84, 118},
-    {EmberKeep, 23, -1, -24, 10}, {EmberKeep, 23, 1, -128, -96},
+    {EmberKeep, 10, 1, 62, 92}, {EmberKeep, 10, -1, -4, 20}, {EmberKeep, 23, 1, 84, 110},
+    {EmberKeep, 23, -1, 8, 42}, {EmberKeep, 23, 1, -140, -108},
     {-1}};
 constexpr float thornDepth = 9;
 // Gems and enemies on the way up: distance from the left edge of the strip, and height in the world.
@@ -192,24 +192,30 @@ inline void Run::meetWalls(float lastX, float lastY, int direction)
         }
     });
     // He steps onto the top without flying far over it, since some roofs are narrow.
-    if (grip && !wallSide && vy < -130)
+    if (hold > 0 && direction == holdSide && !wallSide && vy < -130)
         vy = -130;
     if (!wallSide || floorId >= 0)
         return;
-    // A new wall gives back his climb, his double jump and his air dash.
-    if (direction != -wallSide && key != wallKey && vy > -climbSpeed)
+    // A new wall gives back his grip, his double jump and his air dash.
+    if (direction != -wallSide && key != wallKey && vy > -brushSpeed)
     {
         wallKey = key;
-        climb = climbTime;
+        hang = hangTime;
         kicks = 0;
         air = 1;
         airDash = true;
+    }
+    // On the way up he can already kick off it.
+    if (direction == wallSide && vy > -brushSpeed && kickTime <= 0 && daze <= 0 && whirl <= 0)
+    {
+        hold = wallGrace;
+        holdSide = wallSide;
     }
 }
 // Whether he holds on to the wall he touches. Once he does, or after a kick, only steering away lets go.
 inline bool Run::clings(int direction) const
 {
-    return wallSide && floorId < 0 && dash <= 0 && daze <= 0 && whirl <= 0 && !fly && kickTime <= 0 && vy >= -climbSpeed - 1 &&
+    return wallSide && floorId < 0 && dash <= 0 && daze <= 0 && whirl <= 0 && !fly && kickTime <= 0 && vy >= -gripSpeed &&
            (direction == wallSide || (!direction && (grip || kicks || leapt)));
 }
 inline void Run::holdWall(int keys)
@@ -221,19 +227,21 @@ inline void Run::holdWall(int keys)
     wallTime += dt;
     if (keys & Down)
     {
-        climb = 0;
+        hang = 0;
         vy = low(slipSpeed, vy + 1200 * dt);
     }
     else if (vy > slideSpeed + 1)
         vy = high(slideSpeed, vy - 4200 * dt);
-    else if (climb > 0)
+    else if (hang > 0)
     {
-        climb -= dt;
-        vy = -climbSpeed;
+        hang -= dt;
+        vy = 0;
     }
     else
         vy = low(slideSpeed, vy + 900 * dt);
     const float hand = x + wallSide * bodyHalf;
+    if (wallTime <= dt * 1.5f)
+        burst(hand, y - bladeHeight, 5, 0xffec94, 80); // The blade bites.
     if (vy > 20)
     {
         // The blade scrapes along the wall.
@@ -247,8 +255,6 @@ inline void Run::holdWall(int keys)
             scrape = .24f;
         }
     }
-    else if (int(wallTime * 14) != int((wallTime - dt) * 14))
-        burst(hand, y - 2, 2, 0xd1e4fe, 50);
 }
 inline void Run::kickOff()
 {
@@ -257,7 +263,7 @@ inline void Run::kickOff()
     kicks++;
     leapt = true;
     grip = false;
-    climb = low(climb, 0);
+    hang = 0;
     kickTime = kickLock;
     kickDir = -holdSide;
     hold = buffer = coy = flip = 0;

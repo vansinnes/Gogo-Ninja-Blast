@@ -54,7 +54,7 @@ const TIPS: Array[String] = [
 	"Cut stars. A cut rocket explodes wide.", "Crows come from both sides. Watch the edges.",
 	"Be in the air when the Oni King lands.", "Jump over his waist-high cut, or crouch.",
 	"Kills fill the ultimate. Nothing hurts you in it.", "You can walk in the tornado, but not jump.",
-	"Push into a wall to climb, then jump off it.", "Go from wall to wall. Stay clear of thorns.",
+	"Push into a wall to grab it, then jump off.", "Go from wall to wall. Stay clear of thorns.",
 ]
 
 var showing := false
@@ -395,7 +395,7 @@ func paint_controls(item: CanvasItem) -> void:
 		["Move", ["A", "D"], ["L STICK", "D-PAD"]],
 		["Jump, twice for a double jump", ["SPACE", "W"], [names[0], names[1]]],
 		["Aim the katana", ["MOUSE"], ["R STICK"]],
-		["Slash, hold to chain", ["LEFT CLICK"], [names[2], names[3]]],
+		["Slash, or hold to repeat", ["LEFT CLICK"], [names[2], names[3]]],
 		["Tornado, when the gauge is full", ["RIGHT CLICK"], [names[7]]],
 		["Crouch and sneak", ["S", "DOWN"], ["DOWN"]],
 		["Dash through attacks", ["SHIFT"], [names[4], names[5]]],

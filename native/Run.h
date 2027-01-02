@@ -213,17 +213,19 @@ constexpr float crowWarning = .85f, crowLock = .42f, crowHigh = 39, crowLow = 13
 // How far ahead a crow looks for buildings, and the least distance it gives the ninja to see it coming.
 constexpr float crowSight = 70, crowNotice = 260;
 // Each slash pulls the sword out for pullTime and whips it overhead until cutStart. The cut fills the rest of
-// slashTime, and only the cut hits. The sword is back on his back before the next slash while
-// the button is held, and after the longer sheatheTime otherwise.
-constexpr float slashTime = .18f, slashGap = .218f, pullTime = .025f, cutStart = .04f, sheatheTime = .25f;
+// slashTime, and only the cut hits. slashRest has to pass before the next slash, however fast the button is pressed.
+// The sword is back on his back by then while the button is held, and after the longer sheatheTime otherwise.
+constexpr float slashTime = .18f, slashRest = .2f, pullTime = .025f, cutStart = .04f, sheatheTime = .25f;
 constexpr float landTime = .13f;
 constexpr int scarfPoints = 13;
 constexpr float flipTime = .6f;
 constexpr int flipTurns = 2;
 // Walls. The sides of every building, and of the towers below, are solid. In the air the ninja grips one that he moves
-// into: he runs up it for climbTime, and then slides down with his blade in it. Jump kicks him off to the other side.
-// A wall pays only once: until he grips another wall or stands, he cannot run up it again, and each kick is weaker.
-constexpr float bodyHalf = 10, bodyTall = 40, climbSpeed = 240, climbTime = .2f, slideSpeed = 64, slipSpeed = 260;
+// into: he hangs on his blade for hangTime, and then slides down with it in the wall. He never gains height on a wall, so
+// while he still rises faster than gripSpeed he only brushes it, and grips it at the top of his jump. Jump kicks him off
+// to the other side, also from a wall that he brushes slower than brushSpeed.
+// A wall pays only once: until he reaches another wall or stands, he cannot hang on it again, and each kick is weaker.
+constexpr float bodyHalf = 10, bodyTall = 40, brushSpeed = 240, gripSpeed = 40, hangTime = .2f, slideSpeed = 64, slipSpeed = 260;
 constexpr float kickSpeed = 240, kickLift = 390, kickLoss = 95, kickLock = .15f, wallGrace = .1f;
 // How far below the top of a wall his hands still reach it, and pull him up.
 constexpr float vaultReach = 14;
@@ -232,7 +234,7 @@ constexpr float bladeHeight = 44;
 // The ultimate. Every kill fills one of furyFull parts of the gauge. Right click spends a full one on a tornado that
 // lasts whirlTime. It hits everything around the ninja every whirlGap, and each hit does whirlHarm, where a slash does 1.
 // It reaches whirlReach to both sides, whirlTall up from his feet and whirlDeep below them. Nothing harms him in it, nor
-// for whirlGrace after it. He can walk, but he cannot jump, dash or climb.
+// for whirlGrace after it. He can walk, but he cannot jump, dash or hold on to walls.
 constexpr int furyFull = 8;
 constexpr float whirlTime = 2, whirlGap = .2f, whirlHarm = 1.5f, whirlGrace = .4f;
 constexpr float whirlReach = 120, whirlTall = 150, whirlDeep = 22, whirlFall = 260;
@@ -464,7 +466,7 @@ struct Run
     {
         int frame, side;
         float spin;
-        bool armed, stuck; // stuck: his blade is in the wall he slides down
+        bool armed, stuck; // stuck: his blade is in the wall he holds on to
     };
     int floorId = -1, face = 1, swings = 0, dashDir = 1, air = 1;
     bool airDash = true, clickBlocked = false, crouch = false;
@@ -480,12 +482,12 @@ struct Run
     // The camera's speed, the camera's rise when the ninja jumps high, and how fast that changes.
     float camSpeed = 0, lift = 0, liftSpeed = 0, jolt = 0;
     // Burn marks and cracks left by the fight.
-    // Walls (Climb.h). wallSide is the side of a wall that he touches, and grip whether he holds on to it. climb is the
-    // time left that he can run up it, wallKey tells it from others, and kicks counts his kicks off it. After a kick he
+    // Walls (Climb.h). wallSide is the side of a wall that he touches, and grip whether he holds on to it. hang is the
+    // time left that he can hang on it, wallKey tells it from others, and kicks counts his kicks off it. After a kick he
     // cannot steer for kickTime. hold is how long he can still kick off the wall at holdSide after letting go.
     int wallSide = 0, wallKey = 0, kicks = 0, kickDir = 1, holdSide = 0;
     bool grip = false, leapt = false;
-    float climb = 0, kickTime = 0, hold = 0, wallTime = 0, scrape = 0;
+    float hang = 0, kickTime = 0, hold = 0, wallTime = 0, scrape = 0;
     // The height he last stood or held on at, and how far the camera has settled on the shaft around shaftX.
     float perch = 0, perchSpeed = 0, perchGoal = 0, steady = 0, shaftX = 0;
     Mark marks[16]{};
@@ -635,7 +637,7 @@ struct Run
         cam = bound(x - 185, 0, end - 640);
         wallSide = wallKey = kicks = 0;
         grip = leapt = false;
-        climb = kickTime = hold = scrape = steady = 0;
+        hang = kickTime = hold = scrape = steady = 0;
         look(true);
         air = face = 1;
         airDash = true;
@@ -1742,7 +1744,7 @@ struct Run
                 swordBuffer = 0;
                 swingAim = aim;
                 slash = slashTime;
-                lock = slashGap;
+                lock = slashTime + slashRest;
                 sheathed = 0;
                 slashDir = cosine(aim) < 0 ? -1 : 1;
                 flip = 0;
@@ -1757,7 +1759,7 @@ struct Run
                 vx *= .998f; // A kick carries him across by itself.
             else
                 vx *= floorId >= 0 ? .38f : .77f;
-            if (!(keys & Jump) && vy < -165 && !(grip && climb > 0))
+            if (!(keys & Jump) && vy < -165)
                 vy = -165;
         }
         const bool clinging = clings(direction);
@@ -1982,7 +1984,7 @@ struct Run
             furyGlow -= dt;
             slash -= dt;
             if (slash <= 0)
-                sheathed = low(1, sheathed + dt / ((held & Cut) ? slashGap - slashTime : sheatheTime));
+                sheathed = low(1, sheathed + dt / ((held & Cut) ? slashRest : sheatheTime));
             flip -= dt;
             landed -= dt;
             lock -= dt;
